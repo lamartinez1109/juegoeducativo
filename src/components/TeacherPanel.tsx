@@ -12,7 +12,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { CURRICULUM_BANK } from '../data/curriculumBank';
+import { getAreasForGrade, getChallengesForGradeAndArea } from '../data/curriculumBank';
 import {
   FUNDAMENTAL_CAPACITIES,
   GRADE_CYCLE_MAP,
@@ -147,21 +147,20 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
   const capacityStats = useMemo(() => computeCapacityStats(filteredEvents), [filteredEvents]);
   const maxCapScore = Math.max(1, ...capacityStats.map((c) => c.score));
 
-  const areaCoverageGrade1 = useMemo(() => {
-    const g1Areas = [
-      'Matemática',
-      'Lengua',
-      'Ambiente, Cultura y Tecnología',
-      'Educación Artística',
-      'Educación Física',
-      'Lengua Extranjera',
-    ];
-    return g1Areas.map((area) => {
-      const totalChallenges = CURRICULUM_BANK.filter((c) => c.grade === 1 && c.area === area).length;
-      const done = filteredEvents.filter((e) => e.grade === 1 && e.area === area && e.completed).length;
-      return { area, totalChallenges, done };
+  const activeAreaGrade: GradeNumber = gradeFilter === 'all' ? 1 : gradeFilter;
+
+  const areaCoverageForGrade = useMemo(() => {
+    const areas = getAreasForGrade(activeAreaGrade);
+    return areas.map((area) => {
+      const totalChallenges = getChallengesForGradeAndArea(activeAreaGrade, area).length;
+      const completedUnique = new Set(
+        filteredEvents
+          .filter((e) => e.grade === activeAreaGrade && e.area === area && e.completed)
+          .map((e) => e.challengeId)
+      ).size;
+      return { area, totalChallenges, done: completedUnique };
     });
-  }, [filteredEvents]);
+  }, [filteredEvents, activeAreaGrade]);
 
   const pendingSyncCount = events.filter((e) => !e.syncedToSheet).length;
 
@@ -436,26 +435,40 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="text-base font-bold text-slate-900">
-              Etapa 1 — Cobertura por Áreas en 1° Grado (Tramo 1)
+              Cobertura por Áreas · {activeAreaGrade}° Grado ({areaCoverageForGrade.length} áreas × 10 consignas)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Seguimiento de actividades completadas en todas las áreas curriculares de 1° Grado
+              {gradeFilter === 'all'
+                ? 'Mostrando 1° Grado por defecto. Seleccioná otro grado arriba para inspeccionar sus áreas.'
+                : `Consignas únicas logradas en cada área curricular de ${activeAreaGrade}° Grado.`}
             </p>
             <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-              {areaCoverageGrade1.map((item) => (
-                <div
-                  key={item.area}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5"
-                >
-                  <div className="text-xs font-bold text-slate-800">{item.area}</div>
-                  <div className="mt-1 flex items-center justify-between text-xs text-slate-600">
-                    <span>Portales en mapa: {item.totalChallenges}</span>
-                    <span className="font-mono-num font-bold text-emerald-700">
-                      {item.done} logrado(s)
-                    </span>
+              {areaCoverageForGrade.map((item) => {
+                const pct =
+                  item.totalChallenges > 0
+                    ? Math.round((item.done / item.totalChallenges) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={item.area}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5"
+                  >
+                    <div className="text-xs font-bold text-slate-800">{item.area}</div>
+                    <div className="mt-1 flex items-center justify-between text-xs text-slate-600">
+                      <span>Consignas disponibles: {item.totalChallenges}</span>
+                      <span className="font-mono-num font-bold text-emerald-700">
+                        {item.done}/{item.totalChallenges} lograda(s)
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>

@@ -192,7 +192,7 @@ export const GRADE_CYCLE_MAP: Record<GradeNumber, { cycle: CycleNumber; label: s
     cycle: 1,
     label: '1° Grado · Unidad Pedagógica (Tramo 1)',
     ageLabel: '6 años',
-    focus: 'Etapa 1 completa: Todas las áreas (Matemática, Lengua, Ambiente, Artística, Ed. Física e Inglés)',
+    focus: '10 consignas por área (60 en total): Matemática, Lengua, Ambiente, Artística, Ed. Física e Inglés',
   },
   2: {
     cycle: 1,

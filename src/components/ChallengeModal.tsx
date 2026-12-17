@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Award, BookOpen, CheckCircle2, Lightbulb, Users, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Award, BookOpen, CheckCircle2, Lightbulb, Users, X } from 'lucide-react';
 import { CurricularChallenge } from '../types/game';
 import { soundFx } from '../utils/soundFx';
 
@@ -7,6 +7,9 @@ interface ChallengeModalProps {
   challenge: CurricularChallenge;
   coopActive: boolean;
   alreadyCompleted: boolean;
+  areaProgressLabel?: string;
+  hasNextInArea?: boolean;
+  onNextInArea?: () => void;
   onComplete: (result: {
     challenge: CurricularChallenge;
     attempts: number;
@@ -19,6 +22,9 @@ export const ChallengeModal: React.FC<ChallengeModalProps> = ({
   challenge,
   coopActive,
   alreadyCompleted,
+  areaProgressLabel,
+  hasNextInArea,
+  onNextInArea,
   onComplete,
   onClose,
 }) => {
@@ -27,6 +33,14 @@ export const ChallengeModal: React.FC<ChallengeModalProps> = ({
   const [showHint, setShowHint] = useState(false);
   const [solved, setSolved] = useState(false);
   const [lastWrongIndex, setLastWrongIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    setAttempts(0);
+    setHintsUsed(0);
+    setShowHint(false);
+    setSolved(false);
+    setLastWrongIndex(null);
+  }, [challenge.id]);
 
   const handleChoose = (idx: number) => {
     if (solved) return;
@@ -61,6 +75,11 @@ export const ChallengeModal: React.FC<ChallengeModalProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-sky-900">
               <span className="rounded-md bg-sky-200/80 px-2 py-0.5">{challenge.area}</span>
+              {areaProgressLabel && (
+                <span className="font-mono-num rounded-md bg-amber-100 px-2 py-0.5 text-amber-900">
+                  {areaProgressLabel}
+                </span>
+              )}
               <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-emerald-900">
                 {challenge.axis}
               </span>
@@ -194,7 +213,17 @@ export const ChallengeModal: React.FC<ChallengeModalProps> = ({
                   </p>
                 </div>
               </div>
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2.5">
+                {hasNextInArea && onNextInArea && (
+                  <button
+                    type="button"
+                    onClick={onNextInArea}
+                    className="ui-pop inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-600 bg-white px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    Siguiente consigna de {challenge.area}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onClose}

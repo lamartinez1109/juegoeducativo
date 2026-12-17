@@ -1,779 +1,95 @@
-import { CurricularChallenge, GradeNumber, IslandId } from '../types/game';
+import { CurricularArea, CurricularChallenge, GradeNumber, IslandId } from '../types/game';
+import { CURRICULUM_CYCLE_1 } from './curriculumCycle1';
+import { CURRICULUM_CYCLE_2 } from './curriculumCycle2';
+import { CURRICULUM_CYCLE_3 } from './curriculumCycle3';
 
 /**
  * Banco curricular oficial basado en el DCP para Educación Primaria de Mendoza (DGE 2019).
- * - Etapa 1 priorizada: 1° Grado (1° Ciclo - Unidad Pedagógica Tramo 1) con 12 desafíos completos
- *   distribuidos en las 4 islas y TODAS las áreas curriculares:
- *   Matemática, Lengua, Ambiente Cultura y Tecnología, Educación Artística (Visual, Música, Teatro),
- *   Educación Física y Lengua Extranjera (Nivel 1).
- * - Escalabilidad completa: 2° a 7° Grado con desafíos propios fieles a cada Aprendizaje Prioritario.
+ * Cobertura completa de 10 consignas por grado y área curricular en los 3 Ciclos (1° a 7° Grado):
+ * - 1° Ciclo (1°, 2°, 3°): 6 áreas × 10 consignas = 60 por grado (180 total)
+ * - 2° Ciclo (4°, 5°): 7 áreas × 10 consignas = 70 por grado (140 total)
+ * - 3° Ciclo (6°, 7°): 7 áreas × 10 consignas = 70 por grado (140 total)
+ * Total general: 460 consignas contextualizadas en Mendoza.
  */
 export const CURRICULUM_BANK: CurricularChallenge[] = [
-  // =========================================================================
-  // 1° GRADO (1° CICLO - UNIDAD PEDAGÓGICA TRAMO 1) — COBERTURA TOTAL DE ÁREAS
-  // =========================================================================
-  {
-    id: 'g1_mat_1',
-    grade: 1,
-    cycle: 1,
-    island: 'oasis_esmeralda',
-    area: 'Matemática',
-    subArea: 'Números y Operaciones (1 al 150)',
-    capacity: 'Resolución de Problemas',
-    axis: 'Cultura del Agua',
-    title: 'Los Baldes de Don Mateo',
-    storyContext: 'En el Oasis Esmeralda, el tomero llena acequias contando de 10 en 10 para no desperdiciar agua.',
-    question: 'Don Mateo cargó 20 litros de agua limpia y luego sumó 10 litros más para regar los álamos. ¿Cuántos litros juntó en total?',
-    visualCue: {
-      kind: 'blocks',
-      items: ['💧 10 L', '💧 10 L', '+', '💧 10 L'],
-      caption: 'Contá las decenas de agua de 10 en 10',
-    },
-    options: ['25 litros', '30 litros', '40 litros'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Contemos juntos de 10 en 10: diez, veinte... si agregamos 10 más, llegamos a treinta (30).',
-    celebrationNote: '¡Exacto! 20 + 10 = 30 litros bien cuidados para nuestros árboles mendocinos.',
-    sparksReward: 15,
-    coopPrompt: 'Cuenten juntos en voz alta de 10 en 10 hasta llegar al resultado.',
-  },
-  {
-    id: 'g1_len_1',
-    grade: 1,
-    cycle: 1,
-    island: 'oasis_esmeralda',
-    area: 'Lengua',
-    subArea: 'Conciencia Fonológica y Lectura',
-    capacity: 'Comunicación',
-    axis: 'Yo Amo Mendoza',
-    title: 'La Palabra del Valle',
-    storyContext: 'Las letras mágicas brillan junto a la acequia. Hay que reconocer cómo empieza la palabra de nuestra tierra.',
-    question: 'Mirá el dibujo del ÁLAMO mendocino. ¿Cuál de estas palabras está escrita correctamente para nombrarlo?',
-    visualCue: {
-      kind: 'syllables',
-      items: ['🌳', 'Á - LA - MO', 'Empieza con A'],
-      caption: 'Escuchá el sonido inicial: Aaaa-la-mo',
-    },
-    options: ['ÁLAMO', 'OLIVO', 'UVA'],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Escuchá el primer sonido de Á-la-mo. Empieza con la vocal A abierta y termina en O.',
-    celebrationNote: '¡Genial! Reconociste la palabra ÁLAMO, árbol amigo de las calles de Mendoza.',
-    sparksReward: 15,
-    coopPrompt: 'Pronuncien la palabra separada en sílabas con palmas: Á - LA - MO.',
-  },
-  {
-    id: 'g1_amb_1',
-    grade: 1,
-    cycle: 1,
-    island: 'oasis_esmeralda',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Seres Vivos y Cuidado del Agua',
-    capacity: 'Compromiso y Responsabilidad',
-    axis: 'Cultura del Agua',
-    title: '¿Qué tiene vida en la acequia?',
-    storyContext: 'Al borde de la acequia encontramos piedras de la montaña, agua que corre y una planta de jarilla.',
-    question: 'Según lo que aprendimos en Ciencias, ¿cuál de estos elementos del paisaje es un SER VIVO porque nace, crece y necesita agua?',
-    visualCue: {
-      kind: 'plants',
-      items: ['🪨 Piedra', '🌿 Jarilla', '💧 Agua'],
-      caption: 'Pensá cuál crece, tiene raíz y brota en primavera',
-    },
-    options: ['La piedra redonda', 'La planta de jarilla', 'El banco de plaza'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Las piedras y los bancos no nacen ni crecen. ¡Las plantas como la jarilla sí están vivas y toman agua por su raíz!',
-    celebrationNote: '¡Muy bien! La jarilla es un ser vivo nativo de Mendoza y merece nuestro cuidado.',
-    sparksReward: 15,
-    coopPrompt: 'Conversen: ¿qué parte de la planta toma el agua del suelo?',
-  },
-  {
-    id: 'g1_mat_2',
-    grade: 1,
-    cycle: 1,
-    island: 'diques_flotantes',
-    area: 'Matemática',
-    subArea: 'Billetes y Geometría Inicial',
-    capacity: 'Resolución de Problemas',
-    axis: 'Alimentación Saludable',
-    title: 'Merienda Saludable en el Dique',
-    storyContext: 'En la cantina mágica del dique venden frutas frescas de estación para reponer energías.',
-    question: 'Un racimo de uvas mendocinas cuesta $14. Si pagás con un billete de $10, ¿cuántas monedas de $1 te faltan para completar?',
-    visualCue: {
-      kind: 'coins',
-      items: ['💵 $10', '+', '🟡 $1 × ?', '=', '🍇 $14'],
-      caption: 'Del 10 al 14, contemos uno por uno',
-    },
-    options: ['2 monedas de $1', '4 monedas de $1', '10 monedas de $1'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Poné 10 en tu mente y seguí contando con los dedos hasta 14: 11, 12, 13, 14. ¡Son 4 monedas!',
-    celebrationNote: '¡Excelente cuenta! $10 + $4 = $14 para disfrutar fruta fresca y saludable.',
-    sparksReward: 15,
-    coopPrompt: 'Un jugador dice 10 y el otro cuenta con los dedos hasta 14.',
-  },
-  {
-    id: 'g1_art_1',
-    grade: 1,
-    cycle: 1,
-    island: 'diques_flotantes',
-    area: 'Educación Artística',
-    subArea: 'Artes Visuales — Colores Primarios',
-    capacity: 'Aprender a Aprender',
-    axis: 'Yo Amo Mendoza',
-    title: 'Pintando el Valle Verde',
-    storyContext: 'El mural de los Diques Flotantes perdió el color verde de las viñas y necesita tu varita artística.',
-    question: 'Tenés tempera AZUL como el agua del dique y tempera AMARILLA como el sol. Si las mezclás, ¿qué color aparece?',
-    visualCue: {
-      kind: 'colors',
-      items: ['🔵 Azul', '+', '🟡 Amarillo', '🎨 ¿?'],
-      caption: 'Mezcla de dos colores primarios',
-    },
-    options: ['Verde', 'Naranja', 'Violeta'],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: El rojo y amarillo dan naranja; pero cuando el AZUL del cielo se junta con el AMARILLO del sol, ¡nace el VERDE de los árboles!',
-    celebrationNote: '¡Brillante! Azul + Amarillo = Verde para pintar los oasis de Mendoza.',
-    sparksReward: 15,
-    coopPrompt: 'Busquen objetos de color verde, azul y amarillo a su alrededor.',
-  },
-  {
-    id: 'g1_amb_2',
-    grade: 1,
-    cycle: 1,
-    island: 'diques_flotantes',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Cuidado del Agua y Tecnología Cotidiana',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Cultura del Agua',
-    title: 'La Canilla del Recreo',
-    storyContext: 'La compuerta mágica muestra una escena de la escuela: alguien dejó la canilla goteando después de lavarse las manos.',
-    question: '¿Cuál es la acción de un verdadero Guardián del Agua en la escuela y en casa?',
-    visualCue: {
-      kind: 'plants',
-      items: ['🚰 Canilla abierta', '❌ Derroche', '✅ Cuidado'],
-      caption: 'En Mendoza el agua es un tesoro que viene de la montaña',
-    },
-    options: [
-      'Dejarla correr un rato para jugar',
-      'Cerrar bien la canilla y avisar si pierde',
-      'Tirar papeles adentro del bebedero',
-    ],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: En nuestra provincia llueve muy poquito. Cerrar bien la canilla cuida el agua para todos los chicos y las plantas.',
-    celebrationNote: '¡Así se hace! Cuidar el agua todos los días es Cultura del Cuidado.',
-    sparksReward: 15,
-    coopPrompt: 'Piensen juntos otro momento del día donde puedan ahorrar agua.',
-  },
-  {
-    id: 'g1_len_2',
-    grade: 1,
-    cycle: 1,
-    island: 'desierto_secano',
-    area: 'Lengua',
-    subArea: 'Sentidos Opuestos y Lectura Breve',
-    capacity: 'Comunicación',
-    axis: 'Convivencia y Cuidado',
-    title: 'Palabras Opuestas en el Secano',
-    storyContext: 'Abuela Rayén enseña palabras contrarias para describir cómo cambia el desierto entre el día y la noche.',
-    question: 'De día el sol calienta la arena. ¿Cuál es la palabra OPUESTA (contraria) a CALIENTE?',
-    visualCue: {
-      kind: 'syllables',
-      items: ['☀️ CALIENTE', '↔️', '❄️ ¿?'],
-      caption: 'Pensá en el hielo de la cordillera',
-    },
-    options: ['Tibio', 'Frío', 'Seco'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Lo contrario de dulce es salado, lo contrario de grande es chico... ¿y lo contrario de caliente como el sol? ¡FRÍO como la nieve!',
-    celebrationNote: '¡Excelente! Caliente y frío son antónimos (palabras opuestas).',
-    sparksReward: 15,
-    coopPrompt: 'Inventen otro par de palabras opuestas (por ejemplo: alto y ...).',
-  },
-  {
-    id: 'g1_efi_1',
-    grade: 1,
-    cycle: 1,
-    island: 'desierto_secano',
-    area: 'Educación Física',
-    subArea: 'Lateralidad y Juego Cooperativo',
-    capacity: 'Trabajo con otros',
-    axis: 'Educación Vial',
-    title: 'Sendero Seguro del Secano',
-    storyContext: 'Para cruzar entre los algarrobos sin lastimarse, los guardianes siguen señales de dirección y cuidan al compañero.',
-    question: 'Si venís caminando de frente y tenés que girar hacia la mano con la que saludás si sos diestro (o hacia donde está la flecha ➡️), ¿qué lado es?',
-    visualCue: {
-      kind: 'directions',
-      items: ['⬅️ Izquierda', '⬆️ Adelante', '➡️ Derecha'],
-      caption: 'Observá hacia dónde apunta la flecha ➡️',
-    },
-    options: ['Hacia la izquierda', 'Hacia la derecha', 'Hacia atrás'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Mirá tus dos manos sobre el teclado: la flecha ➡️ apunta hacia tu lado DERECHO.',
-    celebrationNote: '¡Genial! Orientarse en el espacio nos ayuda a jugar seguros y cruzar la calle atentos.',
-    sparksReward: 15,
-    coopPrompt: 'Levanten juntos primero la mano izquierda y luego la mano derecha.',
-  },
-  {
-    id: 'g1_amb_3',
-    grade: 1,
-    cycle: 1,
-    island: 'desierto_secano',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Partes de las Plantas y Ambiente',
-    capacity: 'Aprender a Aprender',
-    axis: 'Yo Amo Mendoza',
-    title: 'El Algarrobo Protector',
-    storyContext: 'En el secano, el algarrobo resiste el viento Zonda gracias a sus partes bien firmes.',
-    question: '¿Qué parte de la planta está escondida bajo la tierra y la sostiene fuerte mientras absorbe el agua?',
-    visualCue: {
-      kind: 'plants',
-      items: ['🌸 Flor', '🍃 Hoja', '🌱 Raíz (bajo tierra)'],
-      caption: 'Sin ella, el árbol no podría tomar agua',
-    },
-    options: ['La raíz', 'La flor', 'El fruto'],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Las hojas y flores miran al sol arriba, pero la RAÍZ crece hacia abajo dentro de la tierra para beber agua.',
-    celebrationNote: '¡Muy bien! La raíz fija la planta y toma el agua y nutrientes del suelo.',
-    sparksReward: 15,
-    coopPrompt: 'Nombren entre los dos 3 partes de un árbol que puedan ver afuera.',
-  },
-  {
-    id: 'g1_ing_1',
-    grade: 1,
-    cycle: 1,
-    island: 'cordillera_cristal',
-    area: 'Lengua Extranjera',
-    subArea: 'Inglés Nivel 1 — Naturaleza y Colores',
-    capacity: 'Comunicación',
-    axis: 'Cultura del Agua',
-    title: 'Saludos en la Cumbre (English)',
-    storyContext: 'El Cóndor Kuntur recibe visitantes de todo el mundo en la Cordillera de Cristal y les enseña palabras en inglés.',
-    question: 'Cuando llegás a saludar al cóndor y señalar el AGUA limpia de la montaña en inglés, ¿qué palabra significa AGUA?',
-    visualCue: {
-      kind: 'english',
-      items: ['👋 HELLO!', '💧 WATER = Agua', '☀️ SUN = Sol'],
-      caption: 'Leé las tarjetas mágicas de colores',
-    },
-    options: ['SUN', 'WATER', 'TREE'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: SUN es sol y TREE es árbol. La palabra inglesa para cuidar nuestra gotita de agua es WATER.',
-    celebrationNote: 'Great job! WATER significa agua. ¡También cuidamos el agua en otros idiomas!',
-    sparksReward: 15,
-    coopPrompt: 'Saluden al cóndor diciendo juntos: "Hello! Save the water!"',
-  },
-  {
-    id: 'g1_art_2',
-    grade: 1,
-    cycle: 1,
-    island: 'cordillera_cristal',
-    area: 'Educación Artística',
-    subArea: 'Música — Atributos del Sonido',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Yo Amo Mendoza',
-    title: 'El Eco de la Cordillera',
-    storyContext: 'El viento entre los cristales suena a veces como un susurro bajito y otras como un trueno fuerte.',
-    question: 'En Música comparamos sonidos FUERTES y sonidos SUAVES. ¿Cuál de estos sonidos naturales es SUAVE?',
-    visualCue: {
-      kind: 'sound',
-      items: ['🌬️ Brisa suave', '🥁 Bombo fuerte', '⛈️ Trueno fuerte'],
-      caption: 'Imaginá escuchar con los ojos cerrados',
-    },
-    options: [
-      'Un trueno en la tormenta',
-      'El susurro de una gotita de rocío',
-      'Una sirena de bomberos',
-    ],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Un trueno o una sirena suenan muy fuerte (intensidad alta). ¡La gotita de rocío suena suavecita!',
-    celebrationNote: '¡Oído atento! Reconociste la intensidad suave del sonido en la naturaleza.',
-    sparksReward: 15,
-    coopPrompt: 'Hagan primero un aplauso suave y después un aplauso fuerte juntos.',
-  },
-  {
-    id: 'g1_mat_3',
-    grade: 1,
-    cycle: 1,
-    island: 'cordillera_cristal',
-    area: 'Matemática',
-    subArea: 'Figuras Geométricas y Reparto',
-    capacity: 'Resolución de Problemas',
-    axis: 'Convivencia y Cuidado',
-    title: 'Cristales para Dos Guardianes',
-    storyContext: 'En la cima brillan cristales de energía solar que queremos compartir en partes iguales.',
-    question: 'Si encontrás 6 cristales mágicos y los repartís en partes iguales entre 2 amigos, ¿cuántos cristales recibe cada uno?',
-    visualCue: {
-      kind: 'blocks',
-      items: ['💎💎💎', '🤝', '💎💎💎'],
-      caption: 'Repartí 6 en dos grupos iguales',
-    },
-    options: ['2 cristales cada uno', '3 cristales cada uno', '4 cristales cada uno'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: Probá dar uno para vos y uno para tu amigo: 3 + 3 suma 6. ¡A cada uno le tocan 3!',
-    celebrationNote: '¡Reparto justo! 3 y 3 forman 6. Compartir nos hace mejores guardianes.',
-    sparksReward: 20,
-    coopPrompt: 'Repartan imaginariamente los cristales entre Jugador 1 y Jugador 2.',
-  },
-
-  // =========================================================================
-  // 2° GRADO (1° CICLO - TRAMO 2) — ESCALABILIDAD CURRICULAR
-  // =========================================================================
-  {
-    id: 'g2_mat_1',
-    grade: 2,
-    cycle: 1,
-    island: 'oasis_esmeralda',
-    area: 'Matemática',
-    subArea: 'Números hasta 1.500 y Valor Posicional',
-    capacity: 'Resolución de Problemas',
-    axis: 'Yo Amo Mendoza',
-    title: 'Árboles del Parque San Martín',
-    storyContext: 'Contamos los árboles plantados en los sectores del gran oasis mendocino.',
-    question: 'Se plantaron 1.000 álamos + 200 aguaribay + 40 sauces + 5 olivos. ¿Qué número total de árboles se formó?',
-    visualCue: {
-      kind: 'blocks',
-      items: ['1.000', '+ 200', '+ 40', '+ 5'],
-      caption: 'Armá el número por miles, cienes, dieces y unos',
-    },
-    options: ['1.245 árboles', '1.425 árboles', '12.045 árboles'],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: 1 unidad de mil (1.000), 2 cienes (200), 4 dieces (40) y 5 unos (5) forman 1.245.',
-    celebrationNote: '¡Correcto! 1.245 árboles que dan sombra y oxígeno al oasis.',
-    sparksReward: 20,
-    coopPrompt: 'Lean el número completo en voz alta antes de elegir.',
-  },
-  {
-    id: 'g2_amb_1',
-    grade: 2,
-    cycle: 1,
-    island: 'desierto_secano',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Flora y Fauna Nativa de Mendoza',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Yo Amo Mendoza',
-    title: 'El Pequeño Pichiciego Mendocino',
-    storyContext: 'En la arena del secano aparece un animalito muy especial y protegido de nuestra provincia.',
-    question: 'El pichiciego menor vive bajo la arena suelta de Mendoza. ¿Qué debemos cuidar para que no desaparezca?',
-    options: [
-      'Proteger el monte nativo (jarilla y algarrobo) y no capturarlo',
-      'Llevarlo a vivir en una pecera con agua',
-      'Asfaltar todos los médanos del secano',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Los animales nativos están adaptados a su hogar natural. El pichiciego necesita arena limpia y flora nativa como la jarilla.',
-    celebrationNote: '¡Excelente defensa de la fauna cuyana! Proteger el hábitat es proteger la vida.',
-    sparksReward: 20,
-    coopPrompt: '¿Qué otros animales nativos de Mendoza conocen (como el guanaco o el cóndor)?',
-  },
-  {
-    id: 'g2_vial_1',
-    grade: 2,
-    cycle: 1,
-    island: 'diques_flotantes',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Educación Vial (Ley 9024)',
-    capacity: 'Compromiso y Responsabilidad',
-    axis: 'Educación Vial',
-    title: 'Cruce Seguro por la Senda',
-    storyContext: 'Antes de cruzar el puente hacia los diques, revisamos las normas viales escolares.',
-    question: 'Cuando circulás en bicicleta o como peatón por la ciudad, ¿por dónde y cómo es más seguro cruzar una esquina?',
-    options: [
-      'Corriendo por el medio de la calle sin mirar',
-      'Por la senda peatonal, mirando a ambos lados y respetando el semáforo',
-      'Mirando el celular mientras cruzamos',
-    ],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: La senda peatonal (líneas blancas) y la mirada atenta a ambos lados nos protegen en cada esquina.',
-    celebrationNote: '¡Gran ciudadano vial! Cuidarnos entre todos también es Cultura del Cuidado.',
-    sparksReward: 20,
-    coopPrompt: 'Recuerden qué significa cada color del semáforo.',
-  },
-  {
-    id: 'g2_len_1',
-    grade: 2,
-    cycle: 1,
-    island: 'cordillera_cristal',
-    area: 'Matemática',
-    subArea: 'Figuras Geométricas Planas',
-    capacity: 'Comunicación',
-    axis: 'Yo Amo Mendoza',
-    title: 'Señales de Cristal',
-    storyContext: 'Los cristales de la cordillera tienen caras con diferentes cantidades de lados rectos.',
-    question: 'Un cartel triangular de montaña tiene 3 lados. ¿Cuántos vértices (puntas) tiene un triángulo?',
-    visualCue: {
-      kind: 'blocks',
-      items: ['🔺 3 lados rectos', '3 puntas'],
-    },
-    options: ['3 vértices', '4 vértices', '5 vértices'],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Donde se unen dos lados se forma una punta llamada vértice. ¡En el triángulo hay 3 lados y 3 vértices!',
-    celebrationNote: '¡Exacto! Tri-ángulo tiene 3 lados y 3 vértices.',
-    sparksReward: 20,
-    coopPrompt: 'Dibujen un triángulo en el aire con el dedo.',
-  },
-
-  // =========================================================================
-  // 3° GRADO (1° CICLO - CIERRE) — ESCALABILIDAD CURRICULAR
-  // =========================================================================
-  {
-    id: 'g3_mat_1',
-    grade: 3,
-    cycle: 1,
-    island: 'oasis_esmeralda',
-    area: 'Matemática',
-    subArea: 'Multiplicación y Reparto (hasta 15.000)',
-    capacity: 'Resolución de Problemas',
-    axis: 'Yo Amo Mendoza',
-    title: 'Cajones de la Vendimia',
-    storyContext: 'En la cosecha cuidada del oasis cargamos racimos en cajones ordenados.',
-    question: 'Si cada hilera tiene 8 parras y en 1 fila hay 5 racimos por parra, ¿cuántos racimos hay en total (8 × 5)?',
-    options: ['35 racimos', '40 racimos', '45 racimos'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: 8 veces 5 es igual que sumar 5 ocho veces: 5, 10, 15, 20, 25, 30, 35, 40.',
-    celebrationNote: '¡Muy bien! 8 × 5 = 40 racimos listos para compartir.',
-    sparksReward: 25,
-    coopPrompt: 'Verifiquen multiplicando al revés: ¿cuánto es 5 × 8?',
-  },
-  {
-    id: 'g3_amb_1',
-    grade: 3,
-    cycle: 1,
-    island: 'diques_flotantes',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Circuito del Agua en los Oasis',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Cultura del Agua',
-    title: 'Del Glaciar a tu Casa',
-    storyContext: 'Seguimos el recorrido del río Mendoza desde las cumbres hasta los canales de riego.',
-    question: '¿Cuál es el orden correcto del circuito del agua en un oasis mendocino?',
-    options: [
-      'Deshielo en Cordillera -> Dique embalse -> Canales y acequias -> Cultivos y hogares',
-      'Hogares -> Glaciares -> Mar -> Desierto',
-      'Acequias -> Nubes -> Rocas sin río',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: El agua nace de la nieve y glaciares altos, se regula en diques (como Potrerillos) y viaja por canales y acequias.',
-    celebrationNote: '¡Conocés el corazón hídrico de Mendoza!',
-    sparksReward: 25,
-    coopPrompt: 'Nombren un río o dique conocido de nuestra provincia.',
-  },
-  {
-    id: 'g3_amb_2',
-    grade: 3,
-    cycle: 1,
-    island: 'desierto_secano',
-    area: 'Ambiente, Cultura y Tecnología',
-    subArea: 'Ambientes Aero-terrestres y Acuáticos',
-    capacity: 'Aprender a Aprender',
-    axis: 'Yo Amo Mendoza',
-    title: 'Croquis de los Tres Ambientes',
-    storyContext: 'Para orientarnos en la reserva natural armamos un croquis identificando dónde vive cada especie.',
-    question: '¿Qué información NO puede faltar en un croquis escolar para guiar a un visitante de un punto a otro?',
-    options: [
-      'Referencias claras, caminos y puntos de ubicación (norte/entrada)',
-      'Solo dibujos sin nombres ni caminos',
-      'Números de teléfono secretos',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Un croquis sirve para ubicarse en el espacio usando referencias simples y caminos visibles.',
-    celebrationNote: '¡Excelente cartógrafo escolar!',
-    sparksReward: 25,
-    coopPrompt: 'Señalen en el mapa del juego qué isla está al norte de Oasis Esmeralda.',
-  },
-
-  // =========================================================================
-  // 4° GRADO (2° CICLO) — FRACCIONES, HUARPES, MAGNETISMO Y RECICLAJE
-  // =========================================================================
-  {
-    id: 'g4_mat_1',
-    grade: 4,
-    cycle: 2,
-    island: 'oasis_esmeralda',
-    area: 'Matemática',
-    subArea: 'Fracciones de Uso Frecuente',
-    capacity: 'Resolución de Problemas',
-    axis: 'Cultura del Agua',
-    title: 'Riego por Turnos en la Acequia',
-    storyContext: 'La compuerta reparte el agua de un tanque de 100 litros entre parcelas del oasis.',
-    question: 'Si ya se usó 1/4 del tanque para los frutales y 2/4 (o 1/2) para la huerta, ¿qué fracción del tanque se utilizó en total?',
-    visualCue: {
-      kind: 'fractions',
-      items: ['1/4', '+', '2/4', '=', '¿?'],
-      caption: 'Sumá cuartos con el mismo denominador',
-    },
-    options: ['1/2 del tanque', '3/4 del tanque', '4/4 (todo el tanque)'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: 1 cuarto más 2 cuartos son 3 cuartos (3/4). ¡Todavía queda 1/4 de reserva!',
-    celebrationNote: '¡Exacto! 1/4 + 2/4 = 3/4 del agua aprovechada con precisión.',
-    sparksReward: 25,
-    coopPrompt: 'Calculen cuántos litros quedan si sobra 1/4 de 100 litros.',
-  },
-  {
-    id: 'g4_soc_1',
-    grade: 4,
-    cycle: 2,
-    island: 'desierto_secano',
-    area: 'Sociedad, Ambiente y Ciudadanía',
-    subArea: 'Pueblos Originarios de Cuyo: Los Huarpes',
-    capacity: 'Comunicación',
-    axis: 'Yo Amo Mendoza',
-    title: 'Ingeniería Huarpe del Agua',
-    storyContext: 'En las antiguas lagunas de Guanacache, el pueblo Huarpe desarrolló técnicas asombrosas de convivencia con el ambiente.',
-    question: '¿Cómo lograron los Huarpes cultivar maíz y zapallo aprovechando el agua de los ríos mendocinos?',
-    options: [
-      'Construyendo una red de canales y acequias para regar las tierras',
-      'Importando agua en barcos desde otro continente',
-      'Usando bombas eléctricas modernas',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Mucho antes de la llegada colonial, los Huarpes trazaron acequias que luego dieron origen al sistema de riego de Mendoza.',
-    celebrationNote: '¡Sabiduría ancestral reconocida! Hoy nuestras acequias heredan ese ingenio.',
-    sparksReward: 25,
-    coopPrompt: 'Conversen sobre la importancia de respetar las acequias hoy.',
-  },
-  {
-    id: 'g4_nat_1',
-    grade: 4,
-    cycle: 2,
-    island: 'cordillera_cristal',
-    area: 'Naturaleza, Ambiente y Ciudadanía',
-    subArea: 'Fuerzas Magnéticas y Materiales',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Convivencia y Cuidado',
-    title: 'Brújula en la Montaña',
-    storyContext: 'Para orientarnos entre la niebla andina probamos qué objetos interactúan con un imán.',
-    question: '¿Qué material es atraído por la fuerza magnética de un imán y permite separar residuos metálicos para reciclar?',
-    options: ['Hierro / Acero', 'Vidrio transparente', 'Plástico reciclable'],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Los imanes atraen metales ferromagnéticos como el hierro y el acero, pero no atraen vidrio, madera ni plástico.',
-    celebrationNote: '¡Correcto! Así funcionan también las plantas de separación y reciclaje.',
-    sparksReward: 25,
-    coopPrompt: 'Mencionen qué materiales renovables o reciclables separan en casa.',
-  },
-
-  // =========================================================================
-  // 5° GRADO (2° CICLO) — DECIMALES, ÁREA, FLOTACIÓN Y POTABILIZACIÓN
-  // =========================================================================
-  {
-    id: 'g5_mat_1',
-    grade: 5,
-    cycle: 2,
-    island: 'oasis_esmeralda',
-    area: 'Matemática',
-    subArea: 'Perímetro, Área y Decimales',
-    capacity: 'Resolución de Problemas',
-    axis: 'Alimentación Saludable',
-    title: 'Huerta Escolar Rectangular',
-    storyContext: 'Diseñamos una huerta orgánica agroecológica para producir verduras frescas.',
-    question: 'La huerta mide 6 metros de largo y 4,5 metros de ancho. ¿Cuál es su área total en m²?',
-    options: ['21 m²', '27 m²', '10,5 m²'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: El área de un rectángulo es base × altura: 6 × 4 = 24 y 6 × 0,5 = 3. Sumados dan 27 m².',
-    celebrationNote: '¡Cálculo perfecto! 27 m² listos para cultivar alimentos saludables.',
-    sparksReward: 30,
-    coopPrompt: 'Calculen también cuántos metros de cerco (perímetro) necesita la huerta.',
-  },
-  {
-    id: 'g5_nat_1',
-    grade: 5,
-    cycle: 2,
-    island: 'diques_flotantes',
-    area: 'Naturaleza, Ambiente y Ciudadanía',
-    subArea: 'Flotación (Peso y Empuje) y Potabilización',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Cultura del Agua',
-    title: '¿Por qué flota el Bote Alquímico?',
-    storyContext: 'En el embalse del dique analizamos las fuerzas que mantienen a flote nuestra embarcación.',
-    question: 'Para que un bote flote en equilibrio sobre el agua del dique, ¿cómo debe ser la fuerza de EMPUJE del agua comparada con el PESO del bote?',
-    options: [
-      'El empuje hacia arriba debe compensar al peso hacia abajo',
-      'El peso debe ser diez veces mayor que el empuje',
-      'En el agua no existe fuerza de empuje',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: El agua ejerce una fuerza hacia arriba llamada empuje. Si el peso supera al empuje máximo, el objeto se hunde.',
-    celebrationNote: '¡Excelente física aplicada al agua!',
-    sparksReward: 30,
-    coopPrompt: '¿Qué etapa sigue en una planta potabilizadora después de decantar el agua turbia?',
-  },
-  {
-    id: 'g5_soc_1',
-    grade: 5,
-    cycle: 2,
-    island: 'desierto_secano',
-    area: 'Sociedad, Ambiente y Ciudadanía',
-    subArea: 'Ciudadanía Ecológica',
-    capacity: 'Compromiso y Responsabilidad',
-    axis: 'Convivencia y Cuidado',
-    title: 'Guardianes contra Incendios y Zonda',
-    storyContext: 'En días de viento Zonda en Mendoza, el aire muy seco aumenta el riesgo de incendios en el piedemonte.',
-    question: '¿Qué conducta ciudadana responsable previene emergencias ambientales en días de viento Zonda?',
-    options: [
-      'Evitar cualquier quema de hojas/residuos y asegurar objetos sueltos',
-      'Encender fogatas cerca de pastizales secos',
-      'Arrojar botellas de vidrio al sol sobre el pasto',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Con ráfagas cálidas y secas, una pequeña chispa se propaga velozmente. Nunca debemos quemar hojas ni residuos.',
-    celebrationNote: '¡Prevención y resiliencia comunitaria en acción!',
-    sparksReward: 30,
-    coopPrompt: 'Repasen qué hacer si suena alerta por viento Zonda o sismo en la escuela.',
-  },
-
-  // =========================================================================
-  // 6° GRADO (3° CICLO) — PORCENTAJES, CIRCUITOS, CONSTITUCIÓN, REDES TRÓFICAS
-  // =========================================================================
-  {
-    id: 'g6_mat_1',
-    grade: 6,
-    cycle: 3,
-    island: 'diques_flotantes',
-    area: 'Matemática',
-    subArea: 'Porcentajes y Consumo Responsable',
-    capacity: 'Resolución de Problemas',
-    axis: 'Cultura del Agua',
-    title: 'Ahorro por Riego por Goteo',
-    storyContext: 'Modernizamos una finca cambiando el riego tradicional por riego por goteo tecnificado.',
-    question: 'Si una finca gastaba 2.000 litros diarios y el riego por goteo reduce el consumo en un 40%, ¿cuántos litros AHORRA por día?',
-    options: ['400 litros', '800 litros', '1.200 litros'],
-    correctIndex: 1,
-    learningWindowHint: 'Ventana para aprender: El 10% de 2.000 es 200. Por lo tanto, el 40% es 4 × 200 = 800 litros ahorrados cada día.',
-    celebrationNote: '¡800 litros diarios preservados para el oasis mendocino!',
-    sparksReward: 35,
-    coopPrompt: 'Calculen cuántos litros termina usando la finca después del ahorro.',
-  },
-  {
-    id: 'g6_nat_1',
-    grade: 6,
-    cycle: 3,
-    island: 'cordillera_cristal',
-    area: 'Ciencias Naturales',
-    subArea: 'Circuitos Eléctricos y Redes Tróficas',
-    capacity: 'Aprender a Aprender',
-    axis: 'Energías Renovables',
-    title: 'Circuito del Faro Andino',
-    storyContext: 'Para encender la baliza solar de la Cordillera necesitamos cerrar correctamente el circuito eléctrico.',
-    question: 'En un circuito eléctrico simple con panel solar, cables conductores, interruptor y lámpara, ¿qué ocurre si el interruptor está ABIERTO?',
-    visualCue: {
-      kind: 'circuit',
-      items: ['☀️ Fuente', '🔌 Cable', '🔓 Interruptor abierto', '💡 ¿?'],
-    },
-    options: [
-      'La corriente no circula y la lámpara permanece apagada',
-      'La lámpara brilla el doble de fuerte',
-      'Los electrones viajan por el aire',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: La electricidad necesita un camino cerrado continuo para fluir. Un interruptor abierto interrumpe el circuito y ahorra energía.',
-    celebrationNote: '¡Circuito comprendido! Sabés cómo abrir y cerrar flujos eléctricos seguros.',
-    sparksReward: 35,
-    coopPrompt: 'Identifiquen en el desierto cuyano quién es productor (jarilla) y quién consumidor primario (guanaco).',
-  },
-  {
-    id: 'g6_soc_1',
-    grade: 6,
-    cycle: 3,
-    island: 'oasis_esmeralda',
-    area: 'Ciencias Sociales y Formación Ética',
-    subArea: 'Organización Constitucional y Derechos',
-    capacity: 'Compromiso y Responsabilidad',
-    axis: 'Convivencia y Cuidado',
-    title: 'Derecho al Ambiente Sano',
-    storyContext: 'La Constitución Nacional (Art. 41) y la Constitución de Mendoza garantizan derechos y deberes ambientales.',
-    question: 'Según nuestra Constitución, ¿qué implica el derecho a un ambiente sano y equilibrado?',
-    options: [
-      'Que todos podemos disfrutarlo, pero también tenemos el deber de preservarlo para futuras generaciones',
-      'Que solo el gobierno debe cuidar el agua y los vecinos no',
-      'Que se pueden contaminar los ríos si se paga rápido',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: El artículo 41 establece un derecho acompañado de un deber ciudadano: cuidar el ambiente sin comprometer a quienes vendrán.',
-    celebrationNote: '¡Excelente formación ciudadana!',
-    sparksReward: 35,
-    coopPrompt: 'Debatan una norma de convivencia ecológica para su grado.',
-  },
-
-  // =========================================================================
-  // 7° GRADO (3° CICLO - CIERRE PRIMARIA) — ESTADÍSTICA, ENERGÍA SOLAR/EÓLICA, TERRITORIO Y CIUDADANÍA DIGITAL
-  // =========================================================================
-  {
-    id: 'g7_mat_1',
-    grade: 7,
-    cycle: 3,
-    island: 'diques_flotantes',
-    area: 'Matemática',
-    subArea: 'Estadística: Media, Moda y Mediana',
-    capacity: 'Resolución de Problemas',
-    axis: 'Energías Renovables',
-    title: 'Radiación en el Parque Solar',
-    storyContext: 'Un parque fotovoltaico de Mendoza registró la energía generada (en MWh) durante 5 días: 10, 12, 12, 14, 17.',
-    question: 'En la serie 10, 12, 12, 14, 17, ¿cuál es la MEDIA (promedio) y cuál es la MODA?',
-    visualCue: {
-      kind: 'stats',
-      items: ['10', '12', '12', '14', '17'],
-      caption: 'Media = suma / 5 · Moda = dato más repetido',
-    },
-    options: [
-      'Media: 13 MWh · Moda: 12 MWh',
-      'Media: 12 MWh · Moda: 17 MWh',
-      'Media: 15 MWh · Moda: 14 MWh',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: Sumá 10+12+12+14+17 = 65; dividido 5 días = 13 (Media). El valor que más se repite es 12 (Moda).',
-    celebrationNote: '¡Análisis estadístico preciso para planificar energías limpias!',
-    sparksReward: 40,
-    coopPrompt: 'Verifiquen cuál es la mediana (el valor central ordenado).',
-  },
-  {
-    id: 'g7_nat_1',
-    grade: 7,
-    cycle: 3,
-    island: 'cordillera_cristal',
-    area: 'Ciencias Naturales',
-    subArea: 'Transformaciones y Energías Renovables en Mendoza',
-    capacity: 'Pensamiento Crítico',
-    axis: 'Energías Renovables',
-    title: 'Energía Fotovoltaica y Eólica',
-    storyContext: 'Mendoza aprovecha el sol intenso, el viento de altura y las caídas de agua cordilleranas.',
-    question: '¿Qué transformación de energía ocurre dentro de un panel solar fotovoltaico conectado a una escuela?',
-    options: [
-      'Energía lumínica (radiación solar) -> Energía eléctrica',
-      'Energía nuclear -> Energía química',
-      'Energía sonora -> Energía térmica',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: La energía no se destruye, se transforma. Las celdas solares convierten directamente la luz del sol en electricidad limpia.',
-    celebrationNote: '¡Excelente dominio de las transformaciones energéticas!',
-    sparksReward: 40,
-    coopPrompt: '¿Qué transformación ocurre en la turbina hidroeléctrica de un dique?',
-  },
-  {
-    id: 'g7_soc_1',
-    grade: 7,
-    cycle: 3,
-    island: 'desierto_secano',
-    area: 'Ciencias Sociales y Formación Ética',
-    subArea: 'Ordenamiento Territorial y Ciudadanía Digital',
-    capacity: 'Compromiso y Responsabilidad',
-    axis: 'Ciudadanía Digital',
-    title: 'Territorio Sostenible y Huella Digital',
-    storyContext: 'En 7° grado integramos el cuidado del territorio mendocino con nuestra participación responsable en redes.',
-    question: 'Si encontrás una noticia viral alarmante sobre un corte de agua en tu ciudad antes de compartirla en grupos, ¿qué hace un ciudadano digital crítico?',
-    options: [
-      'Verificar la fuente oficial (Irrigación / Defensa Civil / AYSAM) antes de reenviar',
-      'Reenviarla rápido sin leer para asustar a todos',
-      'Compartir datos personales de vecinos en los comentarios',
-    ],
-    correctIndex: 0,
-    learningWindowHint: 'Ventana para aprender: La ciudadanía digital responsable verifica fuentes confiables, protege la privacidad y evita difundir desinformación.',
-    celebrationNote: '¡Graduado como Guardián Crítico del Oasis y del mundo digital!',
-    sparksReward: 40,
-    coopPrompt: 'Mencionen dos reglas de cuidado de la privacidad en internet.',
-  },
+  ...CURRICULUM_CYCLE_1,
+  ...CURRICULUM_CYCLE_2,
+  ...CURRICULUM_CYCLE_3,
 ];
+
+const AREAS_BY_CYCLE: Record<1 | 2 | 3, CurricularArea[]> = {
+  1: [
+    'Matemática',
+    'Lengua',
+    'Ambiente, Cultura y Tecnología',
+    'Educación Artística',
+    'Educación Física',
+    'Lengua Extranjera',
+  ],
+  2: [
+    'Matemática',
+    'Lengua',
+    'Sociedad, Ambiente y Ciudadanía',
+    'Naturaleza, Ambiente y Ciudadanía',
+    'Educación Artística',
+    'Educación Física',
+    'Lengua Extranjera',
+  ],
+  3: [
+    'Matemática',
+    'Lengua',
+    'Ciencias Sociales y Formación Ética',
+    'Ciencias Naturales',
+    'Educación Artística',
+    'Educación Física',
+    'Lengua Extranjera',
+  ],
+};
+
+export function getAreasForGrade(grade: GradeNumber): CurricularArea[] {
+  const cycle: 1 | 2 | 3 = grade <= 3 ? 1 : grade <= 5 ? 2 : 3;
+  return AREAS_BY_CYCLE[cycle];
+}
 
 export function getChallengesForGrade(grade: GradeNumber): CurricularChallenge[] {
   return CURRICULUM_BANK.filter((c) => c.grade === grade);
 }
 
+export function getChallengesForGradeAndArea(
+  grade: GradeNumber,
+  area: CurricularArea
+): CurricularChallenge[] {
+  return CURRICULUM_BANK.filter((c) => c.grade === grade && c.area === area);
+}
+
+/**
+ * Devuelve la siguiente consigna dentro de la misma área y grado para que el estudiante
+ * pueda avanzar secuencialmente por las 10 consignas del área si lo desea.
+ */
+export function getNextChallengeInArea(
+  grade: GradeNumber,
+  area: CurricularArea,
+  currentId: string,
+  completedIds: string[]
+): CurricularChallenge | null {
+  const deck = getChallengesForGradeAndArea(grade, area);
+  if (deck.length <= 1) return null;
+
+  const currentIdx = deck.findIndex((c) => c.id === currentId);
+  // Priorizar la próxima consigna aún no completada después de la actual
+  for (let offset = 1; offset < deck.length; offset++) {
+    const candidate = deck[(Math.max(0, currentIdx) + offset) % deck.length];
+    if (!completedIds.includes(candidate.id) && candidate.id !== currentId) {
+      return candidate;
+    }
+  }
+  // Si ya completó todas las de esta área, avanzar igualmente a la siguiente del mazo de 10
+  return deck[(Math.max(0, currentIdx) + 1) % deck.length];
+}
+
 /**
  * Asigna el mejor desafío de `grade` para un portal específico de una isla,
- * garantizando que en 1° Grado cada uno de los 12 portales abra un desafío distinto
- * cubriendo todas las áreas, y en 2°–7° Grado rote limpiamente entre los desafíos del grado.
+ * priorizando consignas aún no completadas de esa isla y rotando limpiamente entre ellas.
  */
 export function resolvePortalChallenge(
   grade: GradeNumber,
@@ -785,15 +101,16 @@ export function resolvePortalChallenge(
   const islandMatches = gradeChallenges.filter((c) => c.island === island);
 
   if (islandMatches.length > 0) {
-    // Si hay tantos desafíos como portales en la isla (ej. 1° Grado), mapear 1:1
-    if (portalIndexOnIsland < islandMatches.length) {
-      return islandMatches[portalIndexOnIsland];
+    const uncompletedOnIsland = islandMatches.filter((c) => !completedIds.includes(c.id));
+    if (uncompletedOnIsland.length > 0) {
+      return uncompletedOnIsland[portalIndexOnIsland % uncompletedOnIsland.length];
     }
     return islandMatches[portalIndexOnIsland % islandMatches.length];
   }
 
-  // Para grados con 3-4 desafíos globales, priorizar uno aún no completado de la lista del grado
-  const uncompleted = gradeChallenges.find((c) => !completedIds.includes(c.id));
-  if (uncompleted) return uncompleted;
+  const uncompleted = gradeChallenges.filter((c) => !completedIds.includes(c.id));
+  if (uncompleted.length > 0) {
+    return uncompleted[portalIndexOnIsland % uncompleted.length];
+  }
   return gradeChallenges[portalIndexOnIsland % gradeChallenges.length] || CURRICULUM_BANK[0];
 }

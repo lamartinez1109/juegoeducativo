@@ -3,27 +3,37 @@ import {
   ArrowUp,
   BarChart3,
   BookOpen,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Compass,
   Eye,
   GraduationCap,
   Home,
+  Layers,
   LifeBuoy,
   Sparkles,
   Users,
   Volume2,
   VolumeX,
   Wand2,
+  X,
 } from 'lucide-react';
 import { AlchemyModal } from './components/AlchemyModal';
 import { ChallengeModal } from './components/ChallengeModal';
 import { GameCanvas3D } from './components/GameCanvas3D';
 import { TeacherPanel } from './components/TeacherPanel';
-import { getChallengesForGrade, resolvePortalChallenge } from './data/curriculumBank';
+import {
+  getAreasForGrade,
+  getChallengesForGrade,
+  getChallengesForGradeAndArea,
+  getNextChallengeInArea,
+  resolvePortalChallenge,
+} from './data/curriculumBank';
 import { ELEMENTS, ISLANDS, PORTAL_NODES } from './data/worldConfig';
 import {
   CraftToolId,
+  CurricularArea,
   CurricularChallenge,
   CycleNumber,
   ElementId,
@@ -85,8 +95,9 @@ export default function App() {
 
   // Modales y mensajes amigables
   const [alchemyOpen, setAlchemyOpen] = useState(false);
+  const [areaBrowserOpen, setAreaBrowserOpen] = useState(false);
   const [activePortalData, setActivePortalData] = useState<{
-    portal: PortalNode;
+    portal: PortalNode | null;
     challenge: CurricularChallenge;
   } | null>(null);
   const [npcDialogIsland, setNpcDialogIsland] = useState<IslandConfig | null>(null);
@@ -96,6 +107,11 @@ export default function App() {
 
   const selectedGradeChallenges = useMemo(
     () => getChallengesForGrade(profile.grade),
+    [profile.grade]
+  );
+
+  const selectedGradeAreas = useMemo(
+    () => getAreasForGrade(profile.grade),
     [profile.grade]
   );
 
@@ -168,6 +184,29 @@ export default function App() {
     setActivePortalData({ portal, challenge });
   };
 
+  const handleOpenAreaDeck = (area: CurricularArea) => {
+    const deck = getChallengesForGradeAndArea(profile.grade, area);
+    if (deck.length === 0) return;
+    const firstPending =
+      deck.find((c) => !completedChallengeIdsForStudent.includes(c.id)) || deck[0];
+    setAreaBrowserOpen(false);
+    setActivePortalData({ portal: null, challenge: firstPending });
+  };
+
+  const handleNextChallengeInArea = () => {
+    if (!activePortalData) return;
+    const current = activePortalData.challenge;
+    const next = getNextChallengeInArea(
+      profile.grade,
+      current.area,
+      current.id,
+      completedChallengeIdsForStudent
+    );
+    if (next) {
+      setActivePortalData({ portal: activePortalData.portal, challenge: next });
+    }
+  };
+
   const handleChallengeComplete = async ({
     challenge,
     attempts,
@@ -178,11 +217,15 @@ export default function App() {
     hintsUsed: number;
   }) => {
     if (!activePortalData) return;
-    const portalId = activePortalData.portal.id;
-    const alreadyPortalDone = completedPortalIds.includes(portalId);
-    const earned = alreadyPortalDone ? 5 : challenge.sparksReward;
+    const portalId = activePortalData.portal?.id;
+    const alreadyDone = portalId
+      ? completedPortalIds.includes(portalId)
+      : completedChallengeIdsForStudent.includes(challenge.id);
+    const earned = alreadyDone ? 5 : challenge.sparksReward;
 
-    setCompletedPortalIds((prev) => (prev.includes(portalId) ? prev : [...prev, portalId]));
+    if (portalId) {
+      setCompletedPortalIds((prev) => (prev.includes(portalId) ? prev : [...prev, portalId]));
+    }
     setSparks((s) => s + earned);
 
     const record: ProgressEventRecord = {
@@ -393,11 +436,9 @@ export default function App() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-base font-extrabold">{info.label}</span>
-                            {g === 1 && (
-                              <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                                Etapa 1 Completa (Todas las áreas)
-                              </span>
-                            )}
+                            <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                              10 consignas × área
+                            </span>
                           </div>
                           <p className="mt-1 text-xs leading-relaxed text-slate-600">{info.focus}</p>
                         </div>
@@ -412,8 +453,8 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <div className="text-xs text-slate-600">
                   <GraduationCap className="mr-1 inline h-4 w-4 text-emerald-700" />
-                  <strong>{selectedGradeChallenges.length}</strong> desafíos curriculares activos para{' '}
-                  <strong>{profile.grade}° Grado</strong>.
+                  <strong>{selectedGradeChallenges.length}</strong> consignas activas ({selectedGradeAreas.length}{' '}
+                  áreas × 10) para <strong>{profile.grade}° Grado</strong>.
                 </div>
                 <button
                   type="button"
@@ -494,7 +535,15 @@ export default function App() {
   }
 
   // SCREEN === 'PLAYING'
-  const isModalOpen = alchemyOpen || activePortalData !== null || npcDialogIsland !== null;
+  const isModalOpen =
+    alchemyOpen || areaBrowserOpen || activePortalData !== null || npcDialogIsland !== null;
+
+  const activeAreaDeck = activePortalData
+    ? getChallengesForGradeAndArea(profile.grade, activePortalData.challenge.area)
+    : [];
+  const activeAreaPosition = activePortalData
+    ? activeAreaDeck.findIndex((c) => c.id === activePortalData.challenge.id) + 1
+    : 0;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-sky-200">
@@ -553,6 +602,16 @@ export default function App() {
           aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
         >
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAreaBrowserOpen(true)}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"
+          title="Practicar las 10 consignas por área curricular"
+        >
+          <Layers className="h-3.5 w-3.5" />
+          Áreas ({completedChallengeIdsForStudent.length}/{selectedGradeChallenges.length})
         </button>
 
         <button
@@ -680,12 +739,92 @@ export default function App() {
         />
       )}
 
+      {/* Modal Selector de Áreas (10 consignas por grado y área) */}
+      {areaBrowserOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-xl font-extrabold text-slate-900">
+                  Mazos por Área · {profile.grade}° Grado (DCP Mendoza)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Elegí cualquier área curricular para resolver sus 10 consignas o explorá los portales en el mundo 3D.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAreaBrowserOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
+                aria-label="Cerrar selector de áreas"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {selectedGradeAreas.map((area) => {
+                const deck = getChallengesForGradeAndArea(profile.grade, area);
+                const doneCount = deck.filter((c) =>
+                  completedChallengeIdsForStudent.includes(c.id)
+                ).length;
+                const allDone = doneCount >= deck.length && deck.length > 0;
+                return (
+                  <button
+                    key={area}
+                    type="button"
+                    onClick={() => handleOpenAreaDeck(area)}
+                    className={`ui-pop flex flex-col justify-between rounded-xl border-2 p-4 text-left transition ${
+                      allDone
+                        ? 'border-emerald-400 bg-emerald-50/70 hover:bg-emerald-50'
+                        : 'border-slate-200 bg-slate-50 hover:border-sky-500 hover:bg-sky-50/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-extrabold text-slate-900">{area}</span>
+                      {allDone && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />}
+                    </div>
+                    <div className="mt-3">
+                      <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">
+                        <span>{allDone ? '¡Completado!' : 'Abrir consignas'}</span>
+                        <span className="font-mono-num text-emerald-800">
+                          {doneCount}/{deck.length}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full bg-emerald-600 transition-all"
+                          style={{
+                            width: `${deck.length > 0 ? Math.round((doneCount / deck.length) * 100) : 0}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal Desafío Curricular (Evaluación Formativa) */}
       {activePortalData && (
         <ChallengeModal
           challenge={activePortalData.challenge}
           coopActive={coopActive}
-          alreadyCompleted={completedPortalIds.includes(activePortalData.portal.id)}
+          alreadyCompleted={
+            activePortalData.portal
+              ? completedPortalIds.includes(activePortalData.portal.id)
+              : completedChallengeIdsForStudent.includes(activePortalData.challenge.id)
+          }
+          areaProgressLabel={
+            activeAreaDeck.length > 0
+              ? `Consigna ${activeAreaPosition} de ${activeAreaDeck.length}`
+              : undefined
+          }
+          hasNextInArea={activeAreaDeck.length > 1}
+          onNextInArea={handleNextChallengeInArea}
           onComplete={handleChallengeComplete}
           onClose={() => setActivePortalData(null)}
         />
