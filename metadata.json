@@ -1,0 +1,8 @@
+{
+  "name": "Guardianes del Oasis Mágico",
+  "description": "Videojuego educativo de fantasía mendocina basado en el Diseño Curricular de Educación Primaria de Mendoza (DCP - DGE 2019), con modo cooperativo local y panel docente conectado a Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
