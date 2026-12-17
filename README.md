@@ -21,12 +21,10 @@ Prototipo jugable de videojuego web educativo y **Panel Docente** alineado al **
 
 ## Despliegue en GitHub Pages y Google Sheets
 
-1. **Aplicación estática para GitHub Pages:**
-   ```bash
-   npm install
-   npm run build
-   ```
-   Publicá la carpeta `dist/` en GitHub Pages, Vercel o Netlify.
+1. **Publicación automática en GitHub Pages (evita página en blanco):**
+   - El repositorio incluye `base: './'` para rutas relativas y el workflow `.github/workflows/deploy-pages.yml`.
+   - En tu repositorio de GitHub andá a **Settings → Pages → Build and deployment → Source** y elegí **GitHub Actions** (no "Deploy from a branch", porque GitHub necesita compilar TypeScript/React con `npm run build` hacia `dist/`).
+   - Al hacer push a `main`, la app quedará publicada automáticamente en `https://tu-usuario.github.io/tu-repositorio/`.
 2. **Google Sheets + Apps Script:**
    - Abrí `public/apps-script/Code.gs` (también podés copiarlo directo desde el **Panel Docente** dentro del juego).
    - Creá una planilla en Google Sheets -> *Extensiones* -> *Apps Script*, pegá el código, ejecutá `setupSheets` e implementá como *Aplicación web* (acceso: *Cualquier persona*).
