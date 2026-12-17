@@ -4,6 +4,9 @@ const STORAGE_EVENTS_KEY = 'guardianes_oasis_events_v1';
 const STORAGE_URL_KEY = 'guardianes_oasis_sheets_url_v1';
 const STORAGE_PROFILE_KEY = 'guardianes_oasis_profile_v1';
 
+export const DEFAULT_APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbwTnOhqgr6nZY2WEnQ1tVOm4FgoedcsNHrNOj9EUleaNnnCDfGosBsxk2_Pe0TyDChW/exec';
+
 export function loadProgressEvents(): ProgressEventRecord[] {
   try {
     const raw = localStorage.getItem(STORAGE_EVENTS_KEY);
@@ -25,15 +28,17 @@ export function saveProgressEvents(events: ProgressEventRecord[]): void {
 
 export function getSavedAppsScriptUrl(): string {
   try {
-    return localStorage.getItem(STORAGE_URL_KEY) || '';
+    const saved = localStorage.getItem(STORAGE_URL_KEY);
+    return saved && saved.trim() ? saved.trim() : DEFAULT_APPS_SCRIPT_URL;
   } catch {
-    return '';
+    return DEFAULT_APPS_SCRIPT_URL;
   }
 }
 
 export function setSavedAppsScriptUrl(url: string): void {
   try {
-    localStorage.setItem(STORAGE_URL_KEY, url.trim());
+    const trimmed = url.trim();
+    localStorage.setItem(STORAGE_URL_KEY, trimmed || DEFAULT_APPS_SCRIPT_URL);
   } catch {
     // Ignore
   }

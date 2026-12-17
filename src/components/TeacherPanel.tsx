@@ -21,6 +21,7 @@ import {
 } from '../types/game';
 import {
   computeCapacityStats,
+  DEFAULT_APPS_SCRIPT_URL,
   exportProgressCsv,
   fetchEventsFromGoogleSheets,
   syncEventsToGoogleSheets,
@@ -260,18 +261,33 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
         <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-xs">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex-1">
-              <label htmlFor="sheets-url" className="block text-sm font-bold text-slate-800">
-                URL de la Aplicación Web (Google Apps Script)
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="sheets-url" className="block text-sm font-bold text-slate-800">
+                  URL de la Aplicación Web (Google Apps Script)
+                </label>
+                {urlInput.trim() !== DEFAULT_APPS_SCRIPT_URL && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUrlInput(DEFAULT_APPS_SCRIPT_URL);
+                      onUpdateScriptUrl(DEFAULT_APPS_SCRIPT_URL);
+                      setSyncMessage('Se restauró la URL oficial configurada por defecto.');
+                    }}
+                    className="text-xs font-bold text-sky-700 hover:underline"
+                  >
+                    Restaurar URL por defecto
+                  </button>
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Pegá la URL generada al implementar <code className="font-mono text-sky-700">Code.gs</code> en tu Google Sheet escolar. Sin URL, el progreso se guarda localmente en esta Chromebook.
+                Configurada por defecto para guardar y consultar el progreso en Google Sheets (también podés reemplazarla por otra URL de <code className="font-mono text-sky-700">Code.gs</code>).
               </p>
               <input
                 id="sheets-url"
                 type="url"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                placeholder={DEFAULT_APPS_SCRIPT_URL}
                 className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
               />
             </div>

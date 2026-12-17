@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUp,
   BarChart3,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Compass,
+  Eye,
   GraduationCap,
-  HelpCircle,
   Home,
   LifeBuoy,
   Sparkles,
@@ -15,7 +18,7 @@ import {
 } from 'lucide-react';
 import { AlchemyModal } from './components/AlchemyModal';
 import { ChallengeModal } from './components/ChallengeModal';
-import { GameCanvas } from './components/GameCanvas';
+import { GameCanvas3D } from './components/GameCanvas3D';
 import { TeacherPanel } from './components/TeacherPanel';
 import { getChallengesForGrade, resolvePortalChallenge } from './data/curriculumBank';
 import { ELEMENTS, ISLANDS, PORTAL_NODES } from './data/worldConfig';
@@ -60,9 +63,11 @@ export default function App() {
   const [events, setEvents] = useState<ProgressEventRecord[]>(() => loadProgressEvents());
   const [scriptUrl, setScriptUrl] = useState<string>(() => getSavedAppsScriptUrl());
 
-  // Estado de la partida en el mundo abierto
+  // Estado de la partida en el mundo abierto 3D
   const [coopActive, setCoopActive] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [cameraOverview, setCameraOverview] = useState(false);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const [sparks, setSparks] = useState(0);
   const [inventory, setInventory] = useState<Record<ElementId, number>>({
     agua_deshielo: 0,
@@ -76,6 +81,7 @@ export default function App() {
   const [completedPortalIds, setCompletedPortalIds] = useState<string[]>([]);
   const [currentIsland, setCurrentIsland] = useState<IslandConfig>(ISLANDS[0]);
   const [rescueNonce, setRescueNonce] = useState(0);
+  const [jumpNonce, setJumpNonce] = useState(0);
 
   // Modales y mensajes amigables
   const [alchemyOpen, setAlchemyOpen] = useState(false);
@@ -85,7 +91,7 @@ export default function App() {
   } | null>(null);
   const [npcDialogIsland, setNpcDialogIsland] = useState<IslandConfig | null>(null);
   const [toastMsg, setToastMsg] = useState<string>(
-    'Explorá el Oasis Esmeralda, juntá elementos y acercate a un portal ★ [E]'
+    'Explorá en 3D el Oasis Esmeralda, juntá elementos y acercate a un portal ★ [E]'
   );
 
   const selectedGradeChallenges = useMemo(
@@ -121,7 +127,7 @@ export default function App() {
     saveProfile(nextProfile);
     setScreen('PLAYING');
     setToastMsg(
-      `¡Bienvenido/a ${cleanName}! Movete con WASD o Flechas · Varita [E] · Sumar Jugador 2 [ENTER]`
+      `¡Bienvenido/a ${cleanName}! Movete con WASD, Flechas o Clic · Varita [E] · Sumar 2P [ENTER]`
     );
   };
 
@@ -149,7 +155,7 @@ export default function App() {
     if (recipeId === 'vergel_protector') {
       setSparks((s) => s + 25);
     }
-    setToastMsg('¡Creación alquímica completada! Ya podés cruzar el nuevo camino mágico.');
+    setToastMsg('¡Creación alquímica completada! Ya podés cruzar el nuevo camino mágico 3D.');
   };
 
   const handleOpenPortal = (portal: PortalNode, island: IslandId, portalIndexOnIsland: number) => {
@@ -204,7 +210,6 @@ export default function App() {
     setEvents(nextEvents);
     saveProgressEvents(nextEvents);
 
-    // Auto-sincronizar silenciosamente si la escuela ya configuró su URL de Apps Script
     if (scriptUrl) {
       const res = await syncEventsToGoogleSheets(scriptUrl, nextEvents);
       if (res.syncedIds.length > 0) {
@@ -278,7 +283,7 @@ export default function App() {
               </div>
               <div>
                 <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                  Guardianes del Oasis Mágico
+                  Guardianes del Oasis Mágico 3D
                 </h1>
                 <p className="text-sm font-medium text-slate-600">
                   Fantasía Mendocina · Educación Primaria (DCP Mendoza DGE 2019)
@@ -416,7 +421,7 @@ export default function App() {
                   className="ui-pop inline-flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-emerald-600 px-7 py-3 text-base font-extrabold text-white shadow-sm hover:bg-emerald-700"
                 >
                   <Sparkles className="h-5 w-5" />
-                  ¡Comenzar Aventura en {profile.grade}° Grado!
+                  ¡Explorar Mundo 3D ({profile.grade}° Grado)!
                 </button>
               </div>
             </div>
@@ -425,14 +430,11 @@ export default function App() {
             <div className="flex flex-col justify-between gap-5 lg:col-span-5">
               <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-extrabold text-slate-900">
-                  Las 4 Islas de Fantasía Mendocina
+                  4 Islas Flotantes 3D de Mendoza
                 </h2>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   {ISLANDS.map((isl) => (
-                    <div
-                      key={isl.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50 p-3"
-                    >
+                    <div key={isl.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="flex items-center gap-2">
                         <span
                           className="h-3 w-3 shrink-0 rounded-full"
@@ -479,7 +481,7 @@ export default function App() {
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-emerald-300">Trackpad / Mouse</span>
                     <span className="text-right text-slate-300">
-                      Clic izquierdo en el suelo para caminar o directo sobre un Portal ★
+                      Clic izquierdo en el suelo 3D para caminar o directo sobre un Portal
                     </span>
                   </div>
                 </div>
@@ -495,158 +497,178 @@ export default function App() {
   const isModalOpen = alchemyOpen || activePortalData !== null || npcDialogIsland !== null;
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-sky-100">
-      {/* Top HUD compacto y legible */}
-      <header className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/80 bg-white/95 px-3 py-2 backdrop-blur-xs sm:px-5">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setScreen('MENU')}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
-            title="Volver al selector de grado"
-          >
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">Menú</span>
-          </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-extrabold text-slate-900">
-                {profile.studentName || 'Guardián'} · {profile.grade}° Grado
-              </span>
-              <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
-                {currentIsland.name}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Portales completados: <strong className="font-mono-num">{completedPortalIds.length}/{PORTAL_NODES.length}</strong>
-            </div>
-          </div>
-        </div>
+    <div className="relative h-screen w-screen overflow-hidden bg-sky-200">
+      {/* 3D Viewport 100% libre */}
+      <GameCanvas3D
+        paused={isModalOpen}
+        coopActive={coopActive}
+        cameraOverview={cameraOverview}
+        craftedTools={craftedTools}
+        collectedElementIds={collectedElementIds}
+        collectedSparkIds={collectedSparkIds}
+        completedPortalIds={completedPortalIds}
+        onToggleCoop={setCoopActive}
+        onCollectElement={handleCollectElement}
+        onCollectSpark={handleCollectSpark}
+        onOpenPortal={handleOpenPortal}
+        onOpenAlchemy={() => setAlchemyOpen(true)}
+        onIslandChange={(isl) => {
+          setCurrentIsland(isl);
+          setToastMsg(`Llegaste a ${isl.name}: ${isl.subtitle}.`);
+        }}
+        onStatusToast={setToastMsg}
+        onNpcTalk={(isl) => setNpcDialogIsland(isl)}
+        rescueTriggerNonce={rescueNonce}
+        jumpTriggerNonce={jumpNonce}
+      />
 
-        {/* Inventario Elemental + Chispas + Acciones */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Chispas */}
-          <div className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-extrabold text-amber-950">
-            <Sparkles className="h-4 w-4 text-amber-600" />
-            <span className="font-mono-num">{sparks}</span>
-          </div>
-
-          {/* Mini contador de los 4 elementos */}
-          <div className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 md:flex">
-            {Object.values(ELEMENTS).map((el) => (
-              <div key={el.id} className="flex items-center gap-1 px-1 text-xs font-bold text-slate-700" title={el.name}>
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: el.color }} />
-                <span>{el.shortName}:</span>
-                <span className="font-mono-num">{inventory[el.id] || 0}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Botón Varita Alquímica */}
-          <button
-            type="button"
-            onClick={() => setAlchemyOpen(true)}
-            className="ui-pop inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 text-xs font-extrabold text-white hover:bg-amber-600"
-          >
-            <Wand2 className="h-4 w-4" />
-            Varita [E]
-          </button>
-
-          {/* Toggle Cooperativo 2P */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !coopActive;
-              setCoopActive(next);
-              if (next) soundFx.coopJoin();
-              setToastMsg(
-                next
-                  ? 'Modo Cooperativo 2P activo: J2 usa Flechas + M (saltar) + K (aura/portal).'
-                  : 'Modo 1 Jugador activo. Presioná ENTER cuando quieran sumar a Jugador 2.'
-              );
-            }}
-            className={`ui-pop inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold ${
-              coopActive
-                ? 'border-amber-400 bg-amber-50 text-amber-900'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            {coopActive ? '2P Activo [ENTER]' : 'Sumar 2P [ENTER]'}
-          </button>
-
-          {/* Rescate */}
-          <button
-            type="button"
-            onClick={() => setRescueNonce((n) => n + 1)}
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            title="Rescate mágico instantáneo [R]"
-          >
-            <LifeBuoy className="h-4 w-4 text-sky-600" />
-            <span className="hidden lg:inline">Rescate [R]</span>
-          </button>
-
-          {/* Sonido */}
-          <button
-            type="button"
-            onClick={toggleMute}
-            className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
-          >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
-
-          {/* Panel Docente */}
-          <button
-            type="button"
-            onClick={() => setScreen('TEACHER')}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800"
-          >
-            <BarChart3 className="h-4 w-4" />
-            <span className="hidden sm:inline">Docente</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Canvas 2D Isométrico */}
-      <main className="relative flex-1 overflow-hidden">
-        <GameCanvas
-          paused={isModalOpen}
-          coopActive={coopActive}
-          craftedTools={craftedTools}
-          collectedElementIds={collectedElementIds}
-          collectedSparkIds={collectedSparkIds}
-          completedPortalIds={completedPortalIds}
-          onToggleCoop={setCoopActive}
-          onCollectElement={handleCollectElement}
-          onCollectSpark={handleCollectSpark}
-          onOpenPortal={handleOpenPortal}
-          onOpenAlchemy={() => setAlchemyOpen(true)}
-          onIslandChange={(isl) => {
-            setCurrentIsland(isl);
-            setToastMsg(`Llegaste a ${isl.name}: ${isl.subtitle}.`);
-          }}
-          onStatusToast={setToastMsg}
-          onNpcTalk={(isl) => setNpcDialogIsland(isl)}
-          rescueTriggerNonce={rescueNonce}
-        />
-
-        {/* Banner amigable inferior (sin bloquear la acción central) */}
-        <div className="pointer-events-none absolute right-4 bottom-3 left-4 flex flex-wrap items-end justify-between gap-2">
-          <div className="pointer-events-auto max-w-xl rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-2.5 text-xs font-semibold text-slate-800 shadow-sm">
-            <BookOpen className="mr-1.5 inline h-4 w-4 text-emerald-600" />
-            {toastMsg}
-          </div>
-
-          <div className="pointer-events-auto hidden items-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2 text-[11px] font-medium text-slate-600 shadow-sm sm:flex">
-            <HelpCircle className="h-3.5 w-3.5 text-sky-600" />
-            <span>
-              <strong>Mover:</strong> {coopActive ? 'WASD (J1) / Flechas (J2)' : 'WASD o Flechas o Clic'} ·{' '}
-              <strong>Saltar:</strong> Espacio · <strong>Interactuar:</strong> E
+      {/* Top-Left Compact Badge (no backdrop-blur over WebGL) */}
+      <div className="pointer-events-auto absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 px-3.5 py-2 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setScreen('MENU')}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+          title="Volver al menú"
+        >
+          <Home className="h-3.5 w-3.5" />
+          Menú
+        </button>
+        <div className="pr-1">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 sm:text-sm">
+            <span>{profile.studentName || 'Guardián'} · {profile.grade}°</span>
+            <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+              {currentIsland.name}
             </span>
           </div>
+          <div className="text-[11px] text-slate-500">
+            Portales: <strong className="font-mono-num">{completedPortalIds.length}/{PORTAL_NODES.length}</strong> ·{' '}
+            Chispas: <strong className="font-mono-num text-amber-700">{sparks}</strong>
+          </div>
         </div>
-      </main>
+
+        <button
+          type="button"
+          onClick={toggleMute}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200"
+          aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
+        >
+          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setScreen('TEACHER')}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800"
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          Docente
+        </button>
+      </div>
+
+      {/* Collapsible Unified Bottom Control Dock */}
+      <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-20 flex flex-col items-center px-3">
+        <button
+          type="button"
+          onClick={() => setDockCollapsed((v) => !v)}
+          className="pointer-events-auto mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-3.5 py-1 text-[11px] font-bold text-slate-700 shadow-xs hover:bg-slate-50"
+        >
+          {dockCollapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          {dockCollapsed ? 'Mostrar controles' : 'Ocultar controles'}
+        </button>
+
+        {!dockCollapsed && (
+          <div className="pointer-events-auto w-full max-w-4xl rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg">
+            {/* Mensaje guía */}
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 text-xs text-slate-700">
+              <div className="font-semibold">
+                <BookOpen className="mr-1.5 inline h-4 w-4 text-emerald-600" />
+                {toastMsg}
+              </div>
+              <div className="flex items-center gap-2">
+                {Object.values(ELEMENTS).map((el) => (
+                  <span
+                    key={el.id}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700"
+                    title={el.name}
+                  >
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: el.color }} />
+                    {el.shortName} <span className="font-mono-num">{inventory[el.id] || 0}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Botones grandes accesibles para chicos */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAlchemyOpen(true)}
+                  className="ui-pop inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-extrabold text-white hover:bg-amber-600"
+                >
+                  <Wand2 className="h-4 w-4" />
+                  Varita Alquímica [E]
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setJumpNonce((n) => n + 1)}
+                  className="ui-pop inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  <ArrowUp className="h-4 w-4 text-emerald-600" />
+                  Saltar [Espacio]
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCameraOverview((v) => !v)}
+                  className={`ui-pop inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold ${
+                    cameraOverview
+                      ? 'border-sky-500 bg-sky-50 text-sky-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                  }`}
+                >
+                  <Eye className="h-4 w-4 text-sky-600" />
+                  {cameraOverview ? 'Seguir Guardián' : 'Vista Panorámica 3D'}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !coopActive;
+                    setCoopActive(next);
+                    if (next) soundFx.coopJoin();
+                    setToastMsg(
+                      next
+                        ? 'Modo Cooperativo 2P activo: J2 usa Flechas + M (saltar) + K (aura/portal).'
+                        : 'Modo 1 Jugador activo. Presioná ENTER para sumar a Jugador 2.'
+                    );
+                  }}
+                  className={`ui-pop inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold ${
+                    coopActive
+                      ? 'border-amber-400 bg-amber-50 text-amber-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Users className="h-4 w-4" />
+                  {coopActive ? '2P Activo [ENTER]' : 'Sumar 2P [ENTER]'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRescueNonce((n) => n + 1)}
+                  className="ui-pop inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  <LifeBuoy className="h-4 w-4 text-sky-600" />
+                  Rescate [R]
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Modal Varita Alquímica */}
       {alchemyOpen && (
