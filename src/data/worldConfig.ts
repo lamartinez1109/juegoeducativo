@@ -82,39 +82,47 @@ export const ALCHEMY_RECIPES: AlchemyRecipe[] = [
   },
 ];
 
-// Coordenadas en espacio lógico del mundo (tile units 0..24 x 0..24)
+// Límites del archipiélago en unidades lógicas del mundo (42 × 39)
+export const WORLD_BOUNDS = {
+  minX: 0,
+  maxX: 42,
+  minZ: 0,
+  maxZ: 39,
+};
+
+// 4 Islas extensas de Mendoza (16×14 / 16×15 c/u -> más de 4× la superficie anterior)
 export const ISLANDS: IslandConfig[] = [
   {
     id: 'oasis_esmeralda',
     name: 'Oasis Esmeralda',
     subtitle: 'Acequias, arboledas y frutales del valle',
     x: 2,
-    y: 11,
-    width: 7,
-    height: 7,
+    y: 22,
+    width: 16,
+    height: 15,
     topColor: '#34D399',
     edgeLight: '#059669',
     edgeDark: '#065F46',
     accentColor: '#0284C7',
     npcName: 'Don Mateo',
     npcRole: 'Tomero del Oasis',
-    npcGreeting: '¡Hola, Guardián! Cuidamos cada gota de agua en las acequias. Juntá elementos y activá los portales.',
+    npcGreeting: '¡Hola, Guardián! Cuidamos cada gota de agua en las acequias. Explorá todo el valle, juntá elementos y activá los portales.',
   },
   {
     id: 'diques_flotantes',
     name: 'Diques Flotantes',
     subtitle: 'Compuertas, energía limpia y lagos azules',
-    x: 12,
-    y: 12,
-    width: 7,
-    height: 7,
+    x: 24,
+    y: 23,
+    width: 16,
+    height: 14,
     topColor: '#38BDF8',
     edgeLight: '#0284C7',
     edgeDark: '#075985',
     accentColor: '#F59E0B',
     npcName: 'Ing. Valentina',
     npcRole: 'Guardiana de los Diques',
-    npcGreeting: 'Usando el Bote de Vapor llegaste al dique. ¡Descubrí cómo el sol y el agua generan energía limpia!',
+    npcGreeting: 'Usando el Bote de Vapor llegaste al gran dique. ¡Recorré las compuertas y descubrí cómo el sol y el agua generan energía limpia!',
     unlockTool: 'bote_vapor',
     unlockHint: 'Combiná Agua de Deshielo + Cristal Solar en la Varita para cruzar.',
   },
@@ -123,16 +131,16 @@ export const ISLANDS: IslandConfig[] = [
     name: 'Desierto del Secano',
     subtitle: 'Médanos dorados, algarrobos y cultura Huarpe',
     x: 2,
-    y: 1.5,
-    width: 7,
-    height: 7,
+    y: 2,
+    width: 16,
+    height: 14,
     topColor: '#FBBF24',
     edgeLight: '#D97706',
     edgeDark: '#92400E',
     accentColor: '#10B981',
     npcName: 'Abuela Rayén',
     npcRole: 'Sabia del Secano',
-    npcGreeting: 'El desierto guarda vida valiosa: jarilla, pichiciego y sabiduría ancestral. ¡Aprendamos a cuidarlo!',
+    npcGreeting: 'El secano es inmenso y guarda vida valiosa: jarilla, pichiciego y sabiduría Huarpe. ¡Aprendamos a cuidarlo!',
     unlockTool: 'puente_vivo',
     unlockHint: 'Combiná Roca Cordillerana + Semilla Nativa en la Varita para cruzar.',
   },
@@ -140,10 +148,10 @@ export const ISLANDS: IslandConfig[] = [
     id: 'cordillera_cristal',
     name: 'Cordillera de Cristal',
     subtitle: 'Nieves eternas, cóndores y cumbres del Aconcagua',
-    x: 12,
-    y: 1.5,
-    width: 7,
-    height: 7,
+    x: 24,
+    y: 2,
+    width: 16,
+    height: 14,
     topColor: '#E2E8F0',
     edgeLight: '#94A3B8',
     edgeDark: '#475569',
@@ -161,10 +169,10 @@ export const BRIDGES: BridgeConfig[] = [
     id: 'canal_diques',
     fromIsland: 'oasis_esmeralda',
     toIsland: 'diques_flotantes',
-    x1: 9,
-    y1: 14.5,
-    x2: 12,
-    y2: 14.5,
+    x1: 18,
+    y1: 29.5,
+    x2: 24,
+    y2: 29.5,
     requiredTool: 'bote_vapor',
     kind: 'water_canal',
     label: 'Canal del Bote a Vapor',
@@ -173,10 +181,10 @@ export const BRIDGES: BridgeConfig[] = [
     id: 'puente_secano',
     fromIsland: 'oasis_esmeralda',
     toIsland: 'desierto_secano',
-    x1: 5.5,
-    y1: 11,
-    x2: 5.5,
-    y2: 8.5,
+    x1: 10,
+    y1: 22,
+    x2: 10,
+    y2: 16,
     requiredTool: 'puente_vivo',
     kind: 'living_vine',
     label: 'Puente Vivo al Secano',
@@ -185,10 +193,10 @@ export const BRIDGES: BridgeConfig[] = [
     id: 'senda_cordillera',
     fromIsland: 'diques_flotantes',
     toIsland: 'cordillera_cristal',
-    x1: 15.5,
-    y1: 12,
-    x2: 15.5,
-    y2: 8.5,
+    x1: 32,
+    y1: 23,
+    x2: 32,
+    y2: 16,
     requiredTool: 'faro_andino',
     kind: 'light_crystal',
     label: 'Senda del Faro Andino',
@@ -197,65 +205,88 @@ export const BRIDGES: BridgeConfig[] = [
     id: 'paso_alto',
     fromIsland: 'desierto_secano',
     toIsland: 'cordillera_cristal',
-    x1: 9,
-    y1: 5,
-    x2: 12,
-    y2: 5,
+    x1: 18,
+    y1: 9,
+    x2: 24,
+    y2: 9,
     requiredTool: 'faro_andino',
     kind: 'light_crystal',
     label: 'Paso de las Cumbres',
   },
 ];
 
-// 3 portales por isla = 12 portales en el mapa abierto (ideal para cubrir todas las áreas de 1° Grado y varios retos por grado)
+// 3 portales distribuidos ampliamente por cada isla extensa = 12 portales en el mapa
 export const PORTAL_NODES: PortalNode[] = [
-  // Oasis Esmeralda (Inicio)
-  { id: 'portal_oasis_1', island: 'oasis_esmeralda', x: 3.4, y: 12.6, label: 'Portal del Acequial', areaHint: 'Matemática' },
-  { id: 'portal_oasis_2', island: 'oasis_esmeralda', x: 7.4, y: 12.4, label: 'Portal de las Letras', areaHint: 'Lengua' },
-  { id: 'portal_oasis_3', island: 'oasis_esmeralda', x: 5.5, y: 16.4, label: 'Portal del Agua Viva', areaHint: 'Ambiente, Cultura y Tecnología' },
+  // Oasis Esmeralda (Inicio: x 2..18, y 22..37)
+  { id: 'portal_oasis_1', island: 'oasis_esmeralda', x: 4.8, y: 25.4, label: 'Portal del Acequial', areaHint: 'Matemática' },
+  { id: 'portal_oasis_2', island: 'oasis_esmeralda', x: 15.2, y: 25.4, label: 'Portal de las Letras', areaHint: 'Lengua' },
+  { id: 'portal_oasis_3', island: 'oasis_esmeralda', x: 10.0, y: 34.4, label: 'Portal del Agua Viva', areaHint: 'Ambiente, Cultura y Tecnología' },
 
-  // Diques Flotantes
-  { id: 'portal_diques_1', island: 'diques_flotantes', x: 13.8, y: 13.2, label: 'Portal de la Compuerta', areaHint: 'Matemática' },
-  { id: 'portal_diques_2', island: 'diques_flotantes', x: 17.4, y: 14.5, label: 'Portal del Sonido y Color', areaHint: 'Educación Artística' },
-  { id: 'portal_diques_3', island: 'diques_flotantes', x: 15.2, y: 17.2, label: 'Portal de la Energía Limpia', areaHint: 'Ambiente, Cultura y Tecnología' },
+  // Diques Flotantes (x 24..40, y 23..37)
+  { id: 'portal_diques_1', island: 'diques_flotantes', x: 27.2, y: 26.8, label: 'Portal de la Compuerta', areaHint: 'Matemática' },
+  { id: 'portal_diques_2', island: 'diques_flotantes', x: 36.8, y: 29.8, label: 'Portal del Sonido y Color', areaHint: 'Educación Artística' },
+  { id: 'portal_diques_3', island: 'diques_flotantes', x: 31.6, y: 34.6, label: 'Portal de la Energía Limpia', areaHint: 'Ambiente, Cultura y Tecnología' },
 
-  // Desierto del Secano
-  { id: 'portal_secano_1', island: 'desierto_secano', x: 3.4, y: 3.4, label: 'Portal de la Jarilla', areaHint: 'Lengua' },
-  { id: 'portal_secano_2', island: 'desierto_secano', x: 7.4, y: 3.3, label: 'Portal del Movimiento', areaHint: 'Educación Física' },
-  { id: 'portal_secano_3', island: 'desierto_secano', x: 5.2, y: 6.7, label: 'Portal de la Memoria Huarpe', areaHint: 'Ambiente, Cultura y Tecnología' },
+  // Desierto del Secano (x 2..18, y 2..16)
+  { id: 'portal_secano_1', island: 'desierto_secano', x: 4.8, y: 6.2, label: 'Portal de la Jarilla', areaHint: 'Lengua' },
+  { id: 'portal_secano_2', island: 'desierto_secano', x: 15.2, y: 6.2, label: 'Portal del Movimiento', areaHint: 'Educación Física' },
+  { id: 'portal_secano_3', island: 'desierto_secano', x: 10.0, y: 13.5, label: 'Portal de la Memoria Huarpe', areaHint: 'Ambiente, Cultura y Tecnología' },
 
-  // Cordillera de Cristal
-  { id: 'portal_cordillera_1', island: 'cordillera_cristal', x: 13.6, y: 3.2, label: 'Portal del Cóndor', areaHint: 'Lengua Extranjera' },
-  { id: 'portal_cordillera_2', island: 'cordillera_cristal', x: 17.5, y: 4.5, label: 'Portal del Aconcagua', areaHint: 'Educación Artística' },
-  { id: 'portal_cordillera_3', island: 'cordillera_cristal', x: 15.5, y: 6.9, label: 'Portal del Glaciar', areaHint: 'Matemática' },
+  // Cordillera de Cristal (x 24..40, y 2..16)
+  { id: 'portal_cordillera_1', island: 'cordillera_cristal', x: 27.2, y: 6.2, label: 'Portal del Cóndor', areaHint: 'Lengua Extranjera' },
+  { id: 'portal_cordillera_2', island: 'cordillera_cristal', x: 36.8, y: 9.2, label: 'Portal del Aconcagua', areaHint: 'Educación Artística' },
+  { id: 'portal_cordillera_3', island: 'cordillera_cristal', x: 32.0, y: 13.5, label: 'Portal del Glaciar', areaHint: 'Matemática' },
 ];
 
 export const ELEMENTAL_PICKUPS: ElementalPickup[] = [
-  // Oasis Esmeralda tiene los 4 elementos iniciales cerca para que el jugador pueda fabricar al menos 1 o 2 herramientas desde el comienzo
-  { id: 'el_1', element: 'agua_deshielo', island: 'oasis_esmeralda', x: 4.2, y: 15.1 },
-  { id: 'el_2', element: 'cristal_solar', island: 'oasis_esmeralda', x: 7.8, y: 15.6 },
-  { id: 'el_3', element: 'roca_cordillerana', island: 'oasis_esmeralda', x: 3.1, y: 16.5 },
-  { id: 'el_4', element: 'semilla_nativa', island: 'oasis_esmeralda', x: 6.4, y: 11.9 },
-  // Extras en otras islas
-  { id: 'el_5', element: 'agua_deshielo', island: 'diques_flotantes', x: 13.1, y: 16.8 },
-  { id: 'el_6', element: 'cristal_solar', island: 'diques_flotantes', x: 17.8, y: 12.9 },
-  { id: 'el_7', element: 'semilla_nativa', island: 'desierto_secano', x: 3.2, y: 6.9 },
-  { id: 'el_8', element: 'roca_cordillerana', island: 'desierto_secano', x: 7.6, y: 6.8 },
-  { id: 'el_9', element: 'cristal_solar', island: 'cordillera_cristal', x: 13.4, y: 6.4 },
-  { id: 'el_10', element: 'agua_deshielo', island: 'cordillera_cristal', x: 17.8, y: 2.9 },
+  // Oasis Esmeralda: los 4 elementos accesibles desde el inicio, bien distribuidos
+  { id: 'el_1', element: 'agua_deshielo', island: 'oasis_esmeralda', x: 5.5, y: 31.8 },
+  { id: 'el_2', element: 'cristal_solar', island: 'oasis_esmeralda', x: 15.6, y: 31.8 },
+  { id: 'el_3', element: 'roca_cordillerana', island: 'oasis_esmeralda', x: 4.2, y: 34.8 },
+  { id: 'el_4', element: 'semilla_nativa', island: 'oasis_esmeralda', x: 14.2, y: 23.8 },
+  { id: 'el_5', element: 'cristal_solar', island: 'oasis_esmeralda', x: 16.2, y: 34.8 },
+  { id: 'el_6', element: 'semilla_nativa', island: 'oasis_esmeralda', x: 7.4, y: 23.8 },
+
+  // Diques Flotantes
+  { id: 'el_7', element: 'agua_deshielo', island: 'diques_flotantes', x: 26.4, y: 34.2 },
+  { id: 'el_8', element: 'cristal_solar', island: 'diques_flotantes', x: 37.6, y: 25.4 },
+  { id: 'el_9', element: 'roca_cordillerana', island: 'diques_flotantes', x: 35.8, y: 34.4 },
+
+  // Desierto del Secano
+  { id: 'el_10', element: 'semilla_nativa', island: 'desierto_secano', x: 4.2, y: 12.6 },
+  { id: 'el_11', element: 'roca_cordillerana', island: 'desierto_secano', x: 15.8, y: 12.6 },
+  { id: 'el_12', element: 'cristal_solar', island: 'desierto_secano', x: 10.0, y: 8.6 },
+
+  // Cordillera de Cristal
+  { id: 'el_13', element: 'cristal_solar', island: 'cordillera_cristal', x: 26.4, y: 12.6 },
+  { id: 'el_14', element: 'agua_deshielo', island: 'cordillera_cristal', x: 37.6, y: 5.2 },
+  { id: 'el_15', element: 'roca_cordillerana', island: 'cordillera_cristal', x: 36.2, y: 13.4 },
+  { id: 'el_16', element: 'semilla_nativa', island: 'cordillera_cristal', x: 28.4, y: 3.8 },
 ];
 
 export const SPARK_PICKUPS: SparkPickup[] = [
-  { id: 'sp_1', island: 'oasis_esmeralda', x: 4.8, y: 13.4 },
-  { id: 'sp_2', island: 'oasis_esmeralda', x: 6.6, y: 14.8 },
-  { id: 'sp_3', island: 'oasis_esmeralda', x: 3.6, y: 14.4 },
-  { id: 'sp_4', island: 'diques_flotantes', x: 14.9, y: 14.9 },
-  { id: 'sp_5', island: 'diques_flotantes', x: 16.7, y: 13.5 },
-  { id: 'sp_6', island: 'diques_flotantes', x: 16.8, y: 16.7 },
-  { id: 'sp_7', island: 'desierto_secano', x: 5.5, y: 4.8 },
-  { id: 'sp_8', island: 'desierto_secano', x: 4.1, y: 5.7 },
-  { id: 'sp_9', island: 'desierto_secano', x: 6.9, y: 5.1 },
-  { id: 'sp_10', island: 'cordillera_cristal', x: 15.5, y: 4.8 },
-  { id: 'sp_11', island: 'cordillera_cristal', x: 14.1, y: 5.2 },
-  { id: 'sp_12', island: 'cordillera_cristal', x: 16.8, y: 5.9 },
+  // Oasis Esmeralda
+  { id: 'sp_1', island: 'oasis_esmeralda', x: 7.5, y: 27.2 },
+  { id: 'sp_2', island: 'oasis_esmeralda', x: 12.8, y: 27.2 },
+  { id: 'sp_3', island: 'oasis_esmeralda', x: 10.0, y: 26.5 },
+  { id: 'sp_4', island: 'oasis_esmeralda', x: 6.2, y: 33.4 },
+  { id: 'sp_5', island: 'oasis_esmeralda', x: 13.8, y: 33.4 },
+  // Diques Flotantes
+  { id: 'sp_6', island: 'diques_flotantes', x: 29.8, y: 29.8 },
+  { id: 'sp_7', island: 'diques_flotantes', x: 33.6, y: 28.2 },
+  { id: 'sp_8', island: 'diques_flotantes', x: 28.4, y: 32.8 },
+  { id: 'sp_9', island: 'diques_flotantes', x: 35.4, y: 32.2 },
+  { id: 'sp_10', island: 'diques_flotantes', x: 32.0, y: 26.2 },
+  // Desierto del Secano
+  { id: 'sp_11', island: 'desierto_secano', x: 10.0, y: 6.8 },
+  { id: 'sp_12', island: 'desierto_secano', x: 6.8, y: 9.6 },
+  { id: 'sp_13', island: 'desierto_secano', x: 13.2, y: 9.6 },
+  { id: 'sp_14', island: 'desierto_secano', x: 7.2, y: 12.8 },
+  { id: 'sp_15', island: 'desierto_secano', x: 12.8, y: 12.8 },
+  // Cordillera de Cristal
+  { id: 'sp_16', island: 'cordillera_cristal', x: 32.0, y: 7.2 },
+  { id: 'sp_17', island: 'cordillera_cristal', x: 28.8, y: 9.6 },
+  { id: 'sp_18', island: 'cordillera_cristal', x: 35.0, y: 10.8 },
+  { id: 'sp_19', island: 'cordillera_cristal', x: 29.2, y: 12.6 },
+  { id: 'sp_20', island: 'cordillera_cristal', x: 34.4, y: 6.4 },
 ];

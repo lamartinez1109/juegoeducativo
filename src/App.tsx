@@ -22,11 +22,13 @@ import {
 import { AlchemyModal } from './components/AlchemyModal';
 import { ChallengeModal } from './components/ChallengeModal';
 import { GameCanvas3D } from './components/GameCanvas3D';
+import { MiniMap } from './components/MiniMap';
 import { TeacherPanel } from './components/TeacherPanel';
 import {
   getAreasForGrade,
   getChallengesForGrade,
   getChallengesForGradeAndArea,
+  getEffectiveCurriculumBank,
   getNextChallengeInArea,
   resolvePortalChallenge,
 } from './data/curriculumBank';
@@ -35,6 +37,7 @@ import {
   CraftToolId,
   CurricularArea,
   CurricularChallenge,
+  CurriculumCustomization,
   CycleNumber,
   ElementId,
   GRADE_CYCLE_MAP,
@@ -47,8 +50,10 @@ import {
 } from './types/game';
 import {
   getSavedAppsScriptUrl,
+  loadCurriculumCustomization,
   loadProgressEvents,
   loadSavedProfile,
+  saveCurriculumCustomization,
   saveProfile,
   saveProgressEvents,
   setSavedAppsScriptUrl,
@@ -69,9 +74,16 @@ export default function App() {
     })
   );
 
-  // Progreso pedagógico persistente
+  // Progreso pedagógico persistente y banco curricular personalizable
   const [events, setEvents] = useState<ProgressEventRecord[]>(() => loadProgressEvents());
   const [scriptUrl, setScriptUrl] = useState<string>(() => getSavedAppsScriptUrl());
+  const [curriculumCustom, setCurriculumCustom] = useState<CurriculumCustomization>(() =>
+    loadCurriculumCustomization()
+  );
+  const activeBank = useMemo(
+    () => getEffectiveCurriculumBank(curriculumCustom),
+    [curriculumCustom]
+  );
 
   // Estado de la partida en el mundo abierto 3D
   const [coopActive, setCoopActive] = useState(false);
@@ -90,6 +102,13 @@ export default function App() {
   const [collectedSparkIds, setCollectedSparkIds] = useState<string[]>([]);
   const [completedPortalIds, setCompletedPortalIds] = useState<string[]>([]);
   const [currentIsland, setCurrentIsland] = useState<IslandConfig>(ISLANDS[0]);
+  const [playerPos, setPlayerPos] = useState<{
+    x: number;
+    z: number;
+    p2x?: number;
+    p2z?: number;
+    yaw: number;
+  }>({ x: 10.0, z: 29.5, yaw: 0 });
   const [rescueNonce, setRescueNonce] = useState(0);
   const [jumpNonce, setJumpNonce] = useState(0);
 
@@ -106,8 +125,8 @@ export default function App() {
   );
 
   const selectedGradeChallenges = useMemo(
-    () => getChallengesForGrade(profile.grade),
-    [profile.grade]
+    () => getChallengesForGrade(profile.grade, activeBank),
+    [profile.grade, activeBank]
   );
 
   const selectedGradeAreas = useMemo(
@@ -179,13 +198,14 @@ export default function App() {
       profile.grade,
       island,
       portalIndexOnIsland,
-      completedChallengeIdsForStudent
+      completedChallengeIdsForStudent,
+      activeBank
     );
     setActivePortalData({ portal, challenge });
   };
 
   const handleOpenAreaDeck = (area: CurricularArea) => {
-    const deck = getChallengesForGradeAndArea(profile.grade, area);
+    const deck = getChallengesForGradeAndArea(profile.grade, area, activeBank);
     if (deck.length === 0) return;
     const firstPending =
       deck.find((c) => !completedChallengeIdsForStudent.includes(c.id)) || deck[0];
@@ -200,11 +220,79 @@ export default function App() {
       profile.grade,
       current.area,
       current.id,
-      completedChallengeIdsForStudent
+      completedChallengeIdsForStudent,
+      activeBank
     );
     if (next) {
       setActivePortalData({ portal: activePortalData.portal, challenge: next });
     }
+  };
+
+  const handleSaveChallenge = (challenge: CurricularChallenge, isNew: boolean) => {
+    setCurriculumCustom((prev) => {
+      let next: CurriculumCustomization;
+      if (isNew) {
+        next = {
+          ...prev,
+          added: [challenge, ...prev.added],
+        };
+      } else {
+        const isInAdded = prev.added.some((item) => item.id === challenge.id);
+        if (isInAdded) {
+          next = {
+            ...prev,
+            added: prev.added.map((item) => (item.id === challenge.id ? challenge : item)),
+          };
+        } else {
+          next = {
+            ...prev,
+            updated: {
+              ...prev.updated,
+              [challenge.id]: challenge,
+            },
+          };
+        }
+      }
+      saveCurriculumCustomization(next);
+      return next;
+    });
+  };
+
+  const handleDeleteChallenge = (challengeId: string) => {
+    setCurriculumCustom((prev) => {
+      const isInAdded = prev.added.some((item) => item.id === challengeId);
+      let next: CurriculumCustomization;
+      if (isInAdded) {
+        next = {
+          ...prev,
+          added: prev.added.filter((item) => item.id !== challengeId),
+        };
+      } else {
+        const restUpdated = { ...prev.updated };
+        delete restUpdated[challengeId];
+        const deletedIds = prev.deletedIds.includes(challengeId)
+          ? prev.deletedIds
+          : [...prev.deletedIds, challengeId];
+        next = {
+          ...prev,
+          updated: restUpdated,
+          deletedIds,
+        };
+      }
+      saveCurriculumCustomization(next);
+      return next;
+    });
+  };
+
+  const handleImportCustomization = (next: CurriculumCustomization) => {
+    setCurriculumCustom(next);
+    saveCurriculumCustomization(next);
+  };
+
+  const handleResetCustomization = () => {
+    const empty: CurriculumCustomization = { added: [], updated: {}, deletedIds: [] };
+    setCurriculumCustom(empty);
+    saveCurriculumCustomization(empty);
   };
 
   const handleChallengeComplete = async ({
@@ -278,6 +366,8 @@ export default function App() {
       <TeacherPanel
         events={events}
         scriptUrl={scriptUrl}
+        activeBank={activeBank}
+        customization={curriculumCustom}
         onUpdateScriptUrl={(url) => {
           setScriptUrl(url);
           setSavedAppsScriptUrl(url);
@@ -305,6 +395,10 @@ export default function App() {
           setEvents([]);
           saveProgressEvents([]);
         }}
+        onSaveChallenge={handleSaveChallenge}
+        onDeleteChallenge={handleDeleteChallenge}
+        onImportCustomization={handleImportCustomization}
+        onResetCustomization={handleResetCustomization}
         onBack={() => setScreen('MENU')}
       />
     );
@@ -437,7 +531,7 @@ export default function App() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-base font-extrabold">{info.label}</span>
                             <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                              10 consignas × área
+                              {getChallengesForGrade(g, activeBank).length} consignas
                             </span>
                           </div>
                           <p className="mt-1 text-xs leading-relaxed text-slate-600">{info.focus}</p>
@@ -454,7 +548,7 @@ export default function App() {
                 <div className="text-xs text-slate-600">
                   <GraduationCap className="mr-1 inline h-4 w-4 text-emerald-700" />
                   <strong>{selectedGradeChallenges.length}</strong> consignas activas ({selectedGradeAreas.length}{' '}
-                  áreas × 10) para <strong>{profile.grade}° Grado</strong>.
+                  áreas) para <strong>{profile.grade}° Grado</strong>.
                 </div>
                 <button
                   type="button"
@@ -539,7 +633,7 @@ export default function App() {
     alchemyOpen || areaBrowserOpen || activePortalData !== null || npcDialogIsland !== null;
 
   const activeAreaDeck = activePortalData
-    ? getChallengesForGradeAndArea(profile.grade, activePortalData.challenge.area)
+    ? getChallengesForGradeAndArea(profile.grade, activePortalData.challenge.area, activeBank)
     : [];
   const activeAreaPosition = activePortalData
     ? activeAreaDeck.findIndex((c) => c.id === activePortalData.challenge.id) + 1
@@ -565,10 +659,20 @@ export default function App() {
           setCurrentIsland(isl);
           setToastMsg(`Llegaste a ${isl.name}: ${isl.subtitle}.`);
         }}
+        onPlayerMove={setPlayerPos}
         onStatusToast={setToastMsg}
         onNpcTalk={(isl) => setNpcDialogIsland(isl)}
         rescueTriggerNonce={rescueNonce}
         jumpTriggerNonce={jumpNonce}
+      />
+
+      {/* Mapa en miniatura en la esquina superior derecha con marcador de sitio */}
+      <MiniMap
+        activeIsland={currentIsland}
+        playerPos={playerPos}
+        craftedTools={craftedTools}
+        completedPortalIds={completedPortalIds}
+        coopActive={coopActive}
       />
 
       {/* Top-Left Compact Badge (no backdrop-blur over WebGL) */}
@@ -749,7 +853,7 @@ export default function App() {
                   Mazos por Área · {profile.grade}° Grado (DCP Mendoza)
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Elegí cualquier área curricular para resolver sus 10 consignas o explorá los portales en el mundo 3D.
+                  Elegí cualquier área curricular para resolver sus consignas o explorá los portales en el mundo 3D.
                 </p>
               </div>
               <button
@@ -764,7 +868,7 @@ export default function App() {
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {selectedGradeAreas.map((area) => {
-                const deck = getChallengesForGradeAndArea(profile.grade, area);
+                const deck = getChallengesForGradeAndArea(profile.grade, area, activeBank);
                 const doneCount = deck.filter((c) =>
                   completedChallengeIdsForStudent.includes(c.id)
                 ).length;

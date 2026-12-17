@@ -485,25 +485,25 @@ export function createFloatingIslandGroup(
   rim.receiveShadow = true;
   group.add(rim);
 
-  // Roca flotante cónica debajo
+  // Roca flotante cónica debajo acorde a islas amplias
   const underRock = new THREE.Mesh(
-    new THREE.ConeGeometry(Math.max(w, d) * 0.62, 3.6, 8),
+    new THREE.ConeGeometry(Math.max(w, d) * 0.56, 6.2, 8),
     new THREE.MeshStandardMaterial({ color: isl.edgeDark, roughness: 0.9, flatShading: true })
   );
   underRock.rotation.x = Math.PI;
   underRock.rotation.y = Math.PI / 8;
-  underRock.position.y = -2.32;
+  underRock.position.y = -3.6;
   group.add(underRock);
 
-  // Detalles temáticos 3D por isla (evitando tapar los portales)
+  // Detalles temáticos 3D por isla (espaciosos y sin tapar portales ni NPCs)
   if (isl.id === 'oasis_esmeralda') {
-    // Acequia de agua brillante cruzando el oasis
+    // Acequia de agua brillante cruzando todo el valle + puente peatonal central
     const acequia = new THREE.Mesh(
-      new THREE.BoxGeometry(w - 0.6, 0.08, 0.72),
+      new THREE.BoxGeometry(w - 0.8, 0.08, 0.9),
       new THREE.MeshStandardMaterial({
         color: 0x0ea5e9,
         emissive: 0x0284c7,
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.28,
         roughness: 0.15,
         metalness: 0.2,
       })
@@ -511,31 +511,52 @@ export function createFloatingIslandGroup(
     acequia.position.set(0, 0.02, 0);
     group.add(acequia);
 
-    // Álamos en esquinas
-    const treePositions = [
-      [-2.4, -2.3],
-      [2.4, -2.2],
-      [-2.4, 2.2],
+    const woodBridge = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.16, 1.45),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 })
+    );
+    woodBridge.position.set(0, 0.08, 0);
+    woodBridge.receiveShadow = true;
+    group.add(woodBridge);
+
+    // Álamos y frutales distribuidos por el amplio Oasis
+    const alamoPositions: [number, number][] = [
+      [-6.3, -5.8],
+      [6.3, -5.8],
+      [-6.3, 5.8],
+      [6.3, 5.8],
+      [-6.4, -1.3],
+      [6.4, -1.3],
+      [-3.4, 6.0],
+      [3.4, 6.0],
     ];
-    for (const [tx, tz] of treePositions) {
+    for (const [tx, tz] of alamoPositions) {
       const t = createMendozaTree('alamo', textures.contactShadow);
       t.position.set(tx, 0, tz);
       group.add(t);
     }
+    for (const [sx, sz] of [
+      [-2.8, -5.8],
+      [2.8, -5.8],
+    ]) {
+      const sh = createMendozaTree('jarilla', textures.contactShadow);
+      sh.position.set(sx, 0, sz);
+      group.add(sh);
+    }
   } else if (isl.id === 'diques_flotantes') {
-    // Represa 3D y turbina solar giratoria
+    // Represa 3D amplia, doble turbina giratoria y paneles solares limpios
     const damWall = new THREE.Mesh(
-      new THREE.BoxGeometry(4.2, 0.85, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+      new THREE.BoxGeometry(8.6, 0.95, 0.65),
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.68 })
     );
-    damWall.position.set(0, 0.42, -1.9);
+    damWall.position.set(0, 0.45, -6.15);
     damWall.castShadow = true;
     group.add(damWall);
 
     const turbineGroup = new THREE.Group();
-    turbineGroup.position.set(0, 1.35, -1.9);
+    turbineGroup.position.set(0, 1.45, -6.15);
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 0.3, 12),
+      new THREE.CylinderGeometry(0.22, 0.22, 0.34, 12),
       new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 })
     );
     hub.rotation.x = Math.PI / 2;
@@ -543,25 +564,68 @@ export function createFloatingIslandGroup(
 
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.3, metalness: 0.4 });
     for (let i = 0; i < 4; i++) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.05), bladeMat);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.05, 0.06), bladeMat);
       const ang = (i / 4) * Math.PI * 2;
-      blade.position.set(Math.cos(ang) * 0.45, Math.sin(ang) * 0.45, 0);
+      blade.position.set(Math.cos(ang) * 0.55, Math.sin(ang) * 0.55, 0);
       blade.rotation.z = ang + Math.PI / 2;
       turbineGroup.add(blade);
     }
     group.add(turbineGroup);
     group.userData.turbine = turbineGroup;
+
+    // Paneles solares en esquinas sur y norte
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.65, roughness: 0.25 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5 });
+    for (const [px, pz] of [
+      [-6.2, -5.5],
+      [6.2, -5.5],
+      [6.0, 5.4],
+      [-6.0, 5.4],
+    ]) {
+      const pGrp = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.6, 8), frameMat);
+      post.position.y = 0.3;
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.08, 0.85), panelMat);
+      plate.position.y = 0.62;
+      plate.rotation.x = 0.38;
+      pGrp.add(post, plate);
+      pGrp.position.set(px, 0, pz);
+      group.add(pGrp);
+    }
   } else if (isl.id === 'desierto_secano') {
-    // Algarrobo, jarillas y vasija Huarpe
-    const alg = createMendozaTree('algarrobo', textures.contactShadow);
-    alg.position.set(-2.3, 0, -2.1);
-    const jar1 = createMendozaTree('jarilla', textures.contactShadow);
-    jar1.position.set(2.3, 0, -2.1);
-    const jar2 = createMendozaTree('jarilla', textures.contactShadow);
-    jar2.position.set(-2.1, 0, 2.1);
-    group.add(alg, jar1, jar2);
+    // Algarrobos y jarillas nativas ampliamente distribuidos en el secano
+    for (const [ax, az] of [
+      [-6.2, -5.2],
+      [6.2, -5.2],
+      [6.0, 5.2],
+    ]) {
+      const alg = createMendozaTree('algarrobo', textures.contactShadow);
+      alg.position.set(ax, 0, az);
+      group.add(alg);
+    }
+    for (const [jx, jz] of [
+      [-6.0, 5.0],
+      [-3.2, 5.4],
+      [3.2, 5.4],
+      [-6.2, 0.4],
+      [6.2, 0.4],
+    ]) {
+      const jar = createMendozaTree('jarilla', textures.contactShadow);
+      jar.position.set(jx, 0, jz);
+      group.add(jar);
+    }
+    const mesaMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9, flatShading: true });
+    for (const [mx, mz] of [
+      [-2.8, -5.6],
+      [2.8, -5.6],
+    ]) {
+      const mesa = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.0, 0.7, 7), mesaMat);
+      mesa.position.set(mx, 0.35, mz);
+      mesa.castShadow = true;
+      group.add(mesa);
+    }
   } else if (isl.id === 'cordillera_cristal') {
-    // Cumbres nevadas del Aconcagua y cristales celestes
+    // Cumbres nevadas del Aconcagua y agujas de cristal celeste
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, flatShading: true });
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
     const crystalMat = new THREE.MeshStandardMaterial({
@@ -572,21 +636,29 @@ export function createFloatingIslandGroup(
       metalness: 0.3,
     });
 
-    const peak1 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.2, 6), rockMat);
-    peak1.position.set(-2.1, 1.1, -2.1);
-    peak1.castShadow = true;
-    const cap1 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.05, 6), snowMat);
-    cap1.position.set(-2.1, 1.72, -2.1);
+    for (const [px, pz, rad, h] of [
+      [-5.9, -5.1, 1.5, 2.8],
+      [5.9, -5.1, 1.35, 2.4],
+      [-6.0, 5.0, 1.25, 2.1],
+    ]) {
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), rockMat);
+      peak.position.set(px, h * 0.5, pz);
+      peak.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.54, h * 0.48, 6), snowMat);
+      cap.position.set(px, h * 0.78, pz);
+      group.add(peak, cap);
+    }
 
-    const peak2 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.7, 6), rockMat);
-    peak2.position.set(2.2, 0.85, -2.1);
-    const cap2 = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.8, 6), snowMat);
-    cap2.position.set(2.2, 1.35, -2.1);
-
-    const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), crystalMat);
-    spire.scale.set(0.7, 1.8, 0.7);
-    spire.position.set(2.4, 0.65, 2.0);
-    group.add(peak1, cap1, peak2, cap2, spire);
+    for (const [cx2, cz2] of [
+      [6.0, 4.9],
+      [-6.2, 0.2],
+      [2.9, -5.6],
+    ]) {
+      const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), crystalMat);
+      spire.scale.set(0.7, 1.85, 0.7);
+      spire.position.set(cx2, 0.72, cz2);
+      group.add(spire);
+    }
   }
 
   return group;
@@ -673,38 +745,39 @@ export function createAmbientWorldDecor(scene: THREE.Scene): THREE.Group[] {
   });
 
   const cloudPositions = [
-    [-6, 4.5, 4],
-    [10, 5.2, -3],
-    [25, 4.8, 7],
-    [4, 5.0, 23],
-    [22, 5.4, 21],
+    [-8, 6.2, 8],
+    [21, 7.0, -5],
+    [46, 6.4, 13],
+    [6, 6.6, 42],
+    [38, 7.2, 41],
+    [21, 6.8, 20],
   ];
 
   for (const [cx, cy, cz] of cloudPositions) {
     const cl = new THREE.Group();
-    const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 10), cloudMat);
-    s1.scale.set(1.4, 0.75, 1.0);
-    const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 10), cloudMat);
-    s2.position.set(1.1, -0.1, 0.15);
-    const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 10), cloudMat);
-    s3.position.set(-1.05, -0.15, -0.1);
+    const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 10), cloudMat);
+    s1.scale.set(1.45, 0.75, 1.0);
+    const s2 = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 10), cloudMat);
+    s2.position.set(1.35, -0.1, 0.15);
+    const s3 = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 10), cloudMat);
+    s3.position.set(-1.3, -0.15, -0.1);
     cl.add(s1, s2, s3);
     cl.position.set(cx, cy, cz);
     scene.add(cl);
     clouds.push(cl);
   }
 
-  // Anillo lejano de montañas andinas en el horizonte para evitar sensación de vacío
+  // Anillo lejano de montañas andinas rodeando el archipiélago ampliado (centro 21, 19.5)
   const mtnGroup = new THREE.Group();
   const mtnMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9, flatShading: true });
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-  for (let i = 0; i < 14; i++) {
-    const angle = (i / 14) * Math.PI * 2;
-    const dist = 28 + (i % 3) * 4;
-    const h = 7 + (i % 4) * 2.5;
-    const r = 4.5 + (i % 2) * 1.5;
+  for (let i = 0; i < 18; i++) {
+    const angle = (i / 18) * Math.PI * 2;
+    const dist = 42 + (i % 3) * 5;
+    const h = 10 + (i % 4) * 3.2;
+    const r = 6.0 + (i % 2) * 2.0;
     const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mtnMat);
-    cone.position.set(10.5 + Math.cos(angle) * dist, -6 + h * 0.5, 10 + Math.sin(angle) * dist);
+    cone.position.set(21 + Math.cos(angle) * dist, -7 + h * 0.5, 19.5 + Math.sin(angle) * dist);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.45, h * 0.42, 6), snowMat);
     cap.position.set(cone.position.x, cone.position.y + h * 0.3, cone.position.z);
     mtnGroup.add(cone, cap);

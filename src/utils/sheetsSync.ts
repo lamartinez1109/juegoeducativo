@@ -1,8 +1,14 @@
-import { FundamentalCapacity, FUNDAMENTAL_CAPACITIES, ProgressEventRecord } from '../types/game';
+import {
+  CurriculumCustomization,
+  FundamentalCapacity,
+  FUNDAMENTAL_CAPACITIES,
+  ProgressEventRecord,
+} from '../types/game';
 
 const STORAGE_EVENTS_KEY = 'guardianes_oasis_events_v1';
 const STORAGE_URL_KEY = 'guardianes_oasis_sheets_url_v1';
 const STORAGE_PROFILE_KEY = 'guardianes_oasis_profile_v1';
+const STORAGE_CUSTOM_BANK_KEY = 'guardianes_oasis_custom_bank_v1';
 
 export const DEFAULT_APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbwTnOhqgr6nZY2WEnQ1tVOm4FgoedcsNHrNOj9EUleaNnnCDfGosBsxk2_Pe0TyDChW/exec';
@@ -57,6 +63,29 @@ export function loadSavedProfile<T>(fallback: T): T {
 export function saveProfile<T>(profile: T): void {
   try {
     localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadCurriculumCustomization(): CurriculumCustomization {
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_BANK_KEY);
+    if (!raw) return { added: [], updated: {}, deletedIds: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      added: Array.isArray(parsed.added) ? parsed.added : [],
+      updated: parsed.updated && typeof parsed.updated === 'object' ? parsed.updated : {},
+      deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+    };
+  } catch {
+    return { added: [], updated: {}, deletedIds: [] };
+  }
+}
+
+export function saveCurriculumCustomization(custom: CurriculumCustomization): void {
+  try {
+    localStorage.setItem(STORAGE_CUSTOM_BANK_KEY, JSON.stringify(custom));
   } catch {
     // Ignore
   }

@@ -34,7 +34,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const oasisGrass = new THREE.CanvasTexture(g.canvas);
   oasisGrass.colorSpace = THREE.SRGBColorSpace;
   oasisGrass.wrapS = oasisGrass.wrapT = THREE.RepeatWrapping;
-  oasisGrass.repeat.set(3, 3);
+  oasisGrass.repeat.set(5, 5);
   oasisGrass.anisotropy = maxAnisotropy;
 
   // 2. Diques Flotantes water/stone ripple texture
@@ -55,7 +55,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const diquesWater = new THREE.CanvasTexture(w.canvas);
   diquesWater.colorSpace = THREE.SRGBColorSpace;
   diquesWater.wrapS = diquesWater.wrapT = THREE.RepeatWrapping;
-  diquesWater.repeat.set(2, 2);
+  diquesWater.repeat.set(4, 4);
   diquesWater.anisotropy = maxAnisotropy;
 
   // 3. Desierto del Secano warm ochre ripple texture
@@ -76,7 +76,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const secanoSand = new THREE.CanvasTexture(s.canvas);
   secanoSand.colorSpace = THREE.SRGBColorSpace;
   secanoSand.wrapS = secanoSand.wrapT = THREE.RepeatWrapping;
-  secanoSand.repeat.set(2, 2);
+  secanoSand.repeat.set(4, 4);
   secanoSand.anisotropy = maxAnisotropy;
 
   // 4. Cordillera de Cristal snow/ice texture
@@ -92,7 +92,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const cordilleraSnow = new THREE.CanvasTexture(c.canvas);
   cordilleraSnow.colorSpace = THREE.SRGBColorSpace;
   cordilleraSnow.wrapS = cordilleraSnow.wrapT = THREE.RepeatWrapping;
-  cordilleraSnow.repeat.set(2, 2);
+  cordilleraSnow.repeat.set(4, 4);
   cordilleraSnow.anisotropy = maxAnisotropy;
 
   // 5. Soft radial contact shadow

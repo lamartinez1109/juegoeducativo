@@ -67,6 +67,7 @@ interface GameCanvas3DProps {
   onOpenPortal: (portal: PortalNode, island: IslandId, portalIndexOnIsland: number) => void;
   onOpenAlchemy: () => void;
   onIslandChange: (island: IslandConfig) => void;
+  onPlayerMove?: (pos: { x: number; z: number; p2x?: number; p2z?: number; yaw: number }) => void;
   onStatusToast: (msg: string) => void;
   onNpcTalk: (island: IslandConfig) => void;
   rescueTriggerNonce: number;
@@ -80,7 +81,7 @@ const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _planeHit = new THREE.Vector3();
 const _camTargetPos = new THREE.Vector3();
 const _camLookTarget = new THREE.Vector3();
-const _currentLook = new THREE.Vector3(5.5, 0.5, 14.2);
+const _currentLook = new THREE.Vector3(10.0, 0.5, 29.5);
 
 function isOnIsland(x: number, z: number): IslandConfig | null {
   for (const isl of ISLANDS) {
@@ -125,6 +126,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
   onOpenPortal,
   onOpenAlchemy,
   onIslandChange,
+  onPlayerMove,
   onStatusToast,
   onNpcTalk,
   rescueTriggerNonce,
@@ -155,6 +157,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
     onOpenPortal,
     onOpenAlchemy,
     onIslandChange,
+    onPlayerMove,
     onStatusToast,
     onNpcTalk,
   });
@@ -172,6 +175,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
     onOpenPortal,
     onOpenAlchemy,
     onIslandChange,
+    onPlayerMove,
     onStatusToast,
     onNpcTalk,
   };
@@ -244,8 +248,8 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
       // 2. Check nearby NPC
       for (const isl of ISLANDS) {
         const npcX = isl.x + isl.width * 0.5;
-        const npcZ = isl.y + 1.25;
-        if (Math.hypot(actor.x - npcX, actor.z - npcZ) < 1.8) {
+        const npcZ = isl.y + 1.8;
+        if (Math.hypot(actor.x - npcX, actor.z - npcZ) < 2.0) {
           talkNpc(isl);
           return;
         }
@@ -397,7 +401,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
     const scene = new THREE.Scene();
     const textures = createProceduralTextures(renderer.capabilities.getMaxAnisotropy());
     scene.background = textures.skyBackdrop;
-    scene.fog = new THREE.FogExp2(0xdbeafe, 0.015);
+    scene.fog = new THREE.FogExp2(0xdbeafe, 0.0085);
 
     // Studio IBL environment map
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -411,9 +415,9 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
       44,
       (container.clientWidth || 800) / (container.clientHeight || 600),
       0.2,
-      120
+      180
     );
-    camera.position.set(13, 12.5, 23);
+    camera.position.set(18, 16.5, 41);
     camera.lookAt(_currentLook);
 
     // Warm/cool 3-point lighting rig
@@ -421,22 +425,24 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
-    keyLight.position.set(18, 24, 16);
+    keyLight.position.set(28, 34, 28);
+    keyLight.target.position.set(21, 0, 19.5);
+    scene.add(keyLight.target);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = 1024;
     keyLight.shadow.mapSize.height = 1024;
-    keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 65;
-    keyLight.shadow.camera.left = -22;
-    keyLight.shadow.camera.right = 22;
-    keyLight.shadow.camera.top = 22;
-    keyLight.shadow.camera.bottom = -22;
+    keyLight.shadow.camera.near = 4;
+    keyLight.shadow.camera.far = 95;
+    keyLight.shadow.camera.left = -32;
+    keyLight.shadow.camera.right = 32;
+    keyLight.shadow.camera.top = 32;
+    keyLight.shadow.camera.bottom = -32;
     keyLight.shadow.bias = -0.0005;
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.55);
-    rimLight.position.set(-14, 10, -14);
+    rimLight.position.set(-14, 14, -14);
     scene.add(rimLight);
 
     // Build 4 Mendoza floating islands
@@ -469,7 +475,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
     for (const isl of ISLANDS) {
       const nc = npcColors[isl.id];
       const npc = createNpcMentor(nc.tunic, nc.hat, textures.contactShadow);
-      npc.position.set(isl.x + isl.width * 0.5, 0, isl.y + 1.25);
+      npc.position.set(isl.x + isl.width * 0.5, 0, isl.y + 1.8);
       scene.add(npc);
       npcList.push({ isl, group: npc });
     }
@@ -512,41 +518,41 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
       sparkPickupsMap.set(sp.id, st);
     }
 
-    // Build P1 and P2 3D Avatars
+    // Build P1 and P2 3D Avatars on Oasis Esmeralda center (10, 29.5)
     const p1Mesh = createGuardianAvatar(0x0284c7, 0x38bdf8, 0xfbbf24, textures.contactShadow);
-    p1Mesh.position.set(5.5, 0, 14.2);
+    p1Mesh.position.set(10.0, 0, 29.5);
     scene.add(p1Mesh);
     p1SimRef.current = {
-      x: 5.5,
+      x: 10.0,
       y: 0,
-      z: 14.2,
+      z: 29.5,
       vz: 0,
       vx: 0,
       vy: 0,
       yaw: 0,
       walkPhase: 0,
-      lastSafeX: 5.5,
-      lastSafeY: 14.2,
+      lastSafeX: 10.0,
+      lastSafeY: 29.5,
       rescueTimer: 0,
       shieldTimer: 0,
       mesh: p1Mesh,
     };
 
     const p2Mesh = createGuardianAvatar(0xd97706, 0xfbbf24, 0x10b981, textures.contactShadow);
-    p2Mesh.position.set(6.3, 0, 14.7);
+    p2Mesh.position.set(11.1, 0, 30.2);
     p2Mesh.visible = propsRef.current.coopActive;
     scene.add(p2Mesh);
     p2SimRef.current = {
-      x: 6.3,
+      x: 11.1,
       y: 0,
-      z: 14.7,
+      z: 30.2,
       vz: 0,
       vx: 0,
       vy: 0,
       yaw: 0,
       walkPhase: 0,
-      lastSafeX: 6.3,
-      lastSafeY: 14.7,
+      lastSafeX: 11.1,
+      lastSafeY: 30.2,
       rescueTimer: 0,
       shieldTimer: 0,
       mesh: p2Mesh,
@@ -640,7 +646,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
         p.walkPhase = THREE.MathUtils.damp(p.walkPhase, Math.round(p.walkPhase / Math.PI) * Math.PI, 8, dt);
       }
 
-      const speed = boosted ? 5.6 : 4.2;
+      const speed = boosted ? 6.4 : 4.8;
       p.vx = dx * speed;
       p.vy = dz * speed;
       p.x += p.vx * dt;
@@ -703,6 +709,9 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
     let frameId = 0;
     let disposed = false;
     let lastPortalHintStr: string | null = null;
+    let lastReportX = 10.0;
+    let lastReportZ = 29.5;
+    let lastReportCoop = false;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -778,11 +787,27 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
           stepPlayer(p2, ix2, iz2, dt, tools, p2.shieldTimer > 0);
         }
 
-        // Detect active island
+        // Detect active island & notify minimap site marker
         const islNow = isOnIsland(p1.x, p1.z);
         if (islNow && islNow.id !== currentIslandIdRef.current) {
           currentIslandIdRef.current = islNow.id;
           changeIsl(islNow);
+        }
+
+        if (
+          Math.hypot(p1.x - lastReportX, p1.z - lastReportZ) > 0.16 ||
+          isCoop !== lastReportCoop
+        ) {
+          lastReportX = p1.x;
+          lastReportZ = p1.z;
+          lastReportCoop = isCoop;
+          propsRef.current.onPlayerMove?.({
+            x: p1.x,
+            z: p1.z,
+            p2x: isCoop ? p2.x : undefined,
+            p2z: isCoop ? p2.z : undefined,
+            yaw: p1.yaw,
+          });
         }
 
         // Pickups collision
@@ -835,8 +860,8 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
       }
 
       for (let i = 0; i < clouds.length; i++) {
-        clouds[i].position.x += dt * (0.35 + i * 0.08);
-        if (clouds[i].position.x > 30) clouds[i].position.x = -12;
+        clouds[i].position.x += dt * (0.45 + i * 0.08);
+        if (clouds[i].position.x > 54) clouds[i].position.x = -14;
       }
 
       for (const npc of npcList) {
@@ -856,7 +881,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
           const boat = bg.userData.boat as THREE.Group;
           boat.visible = unlocked;
           if (unlocked) {
-            boat.position.x = Math.sin(elapsed * 1.2) * 0.9;
+            boat.position.x = Math.sin(elapsed * 0.9) * 2.0;
             boat.position.y = 0.14 + Math.sin(elapsed * 3.5) * 0.04;
           }
         }
@@ -922,15 +947,15 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
         b.mesh.scale.setScalar(Math.max(0.05, b.life / 0.75));
       }
 
-      // Smooth damped camera tracking (follow vs overview)
+      // Smooth damped camera tracking (follow vs panoramic archipelago overview)
       if (isOverview) {
-        _camLookTarget.set(10.5, 0.2, 10.0);
-        _camTargetPos.set(10.5, 19.5, 29.0);
+        _camLookTarget.set(21.0, 0.2, 19.5);
+        _camTargetPos.set(21.0, 35.0, 51.0);
       } else {
         const focusX = isCoop ? (p1.x + p2.x) * 0.5 : p1.x;
         const focusZ = isCoop ? (p1.z + p2.z) * 0.5 : p1.z;
-        _camLookTarget.set(focusX, 0.55, focusZ);
-        _camTargetPos.set(focusX + 6.5, 8.8, focusZ + 9.2);
+        _camLookTarget.set(focusX, 0.6, focusZ);
+        _camTargetPos.set(focusX + 7.8, 10.6, focusZ + 11.2);
       }
 
       _currentLook.x = THREE.MathUtils.damp(_currentLook.x, _camLookTarget.x, 6, dt);
@@ -981,7 +1006,7 @@ export const GameCanvas3D: React.FC<GameCanvas3DProps> = ({
       <div ref={mountRef} className="h-full w-full cursor-pointer select-none" />
 
       {nearbyPortalHint && (
-        <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-amber-300 bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-amber-200 shadow-md">
+        <div className="pointer-events-none absolute top-20 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-amber-300 bg-slate-900/90 px-4 py-2 text-xs font-extrabold text-amber-200 shadow-md">
           {nearbyPortalHint}
         </div>
       )}

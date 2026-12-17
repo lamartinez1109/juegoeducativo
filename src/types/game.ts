@@ -178,6 +178,12 @@ export interface StudentProfile {
   grade: GradeNumber;
 }
 
+export interface CurriculumCustomization {
+  added: CurricularChallenge[];
+  updated: Record<string, CurricularChallenge>;
+  deletedIds: string[];
+}
+
 export const FUNDAMENTAL_CAPACITIES: FundamentalCapacity[] = [
   'Comunicación',
   'Pensamiento Crítico',
@@ -185,6 +191,16 @@ export const FUNDAMENTAL_CAPACITIES: FundamentalCapacity[] = [
   'Trabajo con otros',
   'Compromiso y Responsabilidad',
   'Aprender a Aprender',
+];
+
+export const TRANSVERSAL_AXES: TransversalAxis[] = [
+  'Cultura del Agua',
+  'Yo Amo Mendoza',
+  'Energías Renovables',
+  'Educación Vial',
+  'Alimentación Saludable',
+  'Ciudadanía Digital',
+  'Convivencia y Cuidado',
 ];
 
 export const GRADE_CYCLE_MAP: Record<GradeNumber, { cycle: CycleNumber; label: string; ageLabel: string; focus: string }> = {
