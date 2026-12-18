@@ -65,6 +65,7 @@ import {
   getIslandById,
 } from './world-config.js';
 
+const worldCanvasHost = document.getElementById('world-canvas-host');
 const screenMenu = document.getElementById('screen-menu');
 const screenGame = document.getElementById('screen-game');
 const screenTeacher = document.getElementById('screen-teacher');
@@ -77,7 +78,17 @@ let confirmNewGame = false;
 let confirmDeleteProfileId = null;
 let showNewProfileForm = false;
 let menuFeedback = '';
+let menuModalMode = null; // null | 'profiles' | 'options'
 let bannerTimer = null;
+
+function closeMenuModal() {
+  menuModalMode = null;
+  confirmDeleteProfileId = null;
+  confirmNewGame = false;
+  showNewProfileForm = false;
+  modalRoot.classList.add('hidden');
+  modalRoot.innerHTML = '';
+}
 
 function setScreen(next) {
   state.screen = next;
@@ -85,9 +96,10 @@ function setScreen(next) {
   state.activeChallengeData = null;
   state.activeNpcIsland = null;
   state.missingAreaInfo = null;
-  modalRoot.classList.add('hidden');
-  modalRoot.innerHTML = '';
+  closeMenuModal();
 
+  const uses3D = next === 'MENU' || next === 'PLAYING';
+  worldCanvasHost?.classList.toggle('hidden', !uses3D);
   screenMenu.classList.toggle('hidden', next !== 'MENU');
   screenGame.classList.toggle('hidden', next !== 'PLAYING');
   screenTeacher.classList.toggle('hidden', next !== 'TEACHER');
@@ -95,16 +107,20 @@ function setScreen(next) {
   if (next !== 'PLAYING') {
     touchHandle?.destroy();
     touchHandle = null;
-    if (worldEngine) {
-      worldEngine.dispose();
-      worldEngine = null;
-    }
   }
 
-  if (next === 'MENU') renderMenu();
+  if (!uses3D && worldEngine) {
+    worldEngine.dispose();
+    worldEngine = null;
+  }
+
+  if (next === 'MENU') {
+    ensureWorld3D(true);
+    renderMenu();
+  }
   if (next === 'PLAYING') {
     renderGameShell();
-    mountWorld3D();
+    ensureWorld3D(false);
     mountOrUpdateTouch();
     if (!state.save.tutorialCompleted) {
       startInteractiveTutorial(false);
@@ -118,429 +134,533 @@ function setScreen(next) {
 }
 
 /* ==========================================================================
-   PANTALLA 1: MENÚ PRINCIPAL + SELECTOR MULTI-PERFIL
+   PANTALLA 1: MENÚ PRINCIPAL INMERSIVO (MUNDO 3D ANIMADO + GUARDIÁN HÉROE)
    ========================================================================== */
+function buildOasisLogoSvg() {
+  return `
+    <svg class="hero-logo-mark" viewBox="0 0 96 96" role="img" aria-label="Emblema Guardianes del Oasis Mágico">
+      <defs>
+        <linearGradient id="om-badge-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#0ea5e9" />
+          <stop offset="52%" stop-color="#059669" />
+          <stop offset="100%" stop-color="#064e3b" />
+        </linearGradient>
+        <linearGradient id="om-sun" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fef08a" />
+          <stop offset="100%" stop-color="#f59e0b" />
+        </linearGradient>
+        <linearGradient id="om-water" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#7dd3fc" />
+          <stop offset="100%" stop-color="#0284c7" />
+        </linearGradient>
+      </defs>
+      <!-- Marco hexagonal redondeado estilo insignia de aventura -->
+      <path
+        d="M48 6 L84 26 L84 70 L48 90 L12 70 L12 26 Z"
+        fill="url(#om-badge-bg)"
+        stroke="#fef08a"
+        stroke-width="3.5"
+        stroke-linejoin="round"
+      />
+      <!-- Sol andino brillante -->
+      <circle cx="48" cy="34" r="13" fill="url(#om-sun)" />
+      <!-- Picos de la Cordillera -->
+      <path d="M18 61 L37 36 L48 49 L61 32 L78 61 Z" fill="#334155" opacity="0.92" />
+      <path d="M37 36 L42.5 42.5 L38 44 L34 41 Z" fill="#f8fafc" />
+      <path d="M61 32 L66.5 41 L61.5 43 L56.5 39 Z" fill="#f8fafc" />
+      <!-- Acequia / Oasis luminoso -->
+      <path
+        d="M22 61 Q35 55 48 62 Q61 69 74 60 L69 72 Q48 82 27 72 Z"
+        fill="url(#om-water)"
+      />
+      <!-- Gota / Estrella del Corazón del Oasis -->
+      <path
+        d="M48 46 L52 57 L62 60 L52 63 L48 74 L44 63 L34 60 L44 57 Z"
+        fill="#fef08a"
+        stroke="#064e3b"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+    </svg>`;
+}
+
 function renderMenu() {
   const bank = getActiveBank();
   const profile = state.save.profile;
-  const gradesInCycle = [1, 2, 3, 4, 5, 6, 7].filter(
-    (g) => GRADE_CYCLE_MAP[g].cycle === Number(profile.cycle)
-  );
-  const selectedChallenges = getChallengesForGrade(profile.grade, bank);
-  const selectedAreas = getAreasForGrade(profile.grade);
-  const savedDate = state.save.savedAt
-    ? new Date(state.save.savedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
-    : null;
+  const activeGrade = Number(profile.grade) || 1;
+  const gradeInfo = GRADE_CYCLE_MAP[activeGrade] || GRADE_CYCLE_MAP[1];
+  const selectedChallenges = getChallengesForGrade(activeGrade, bank);
+  const selectedAreas = getAreasForGrade(activeGrade);
   const worldStats = getWorldRestorationStats(state.save.completedPortalIds, PORTAL_NODES);
   const doneCount = getCompletedChallengeIdsForActiveStudent().length;
   const lvInfo = computeGuardianProgress(state.save, doneCount);
+  const hasProgress =
+    state.hasExistingSave &&
+    (state.save.sparks > 0 || state.save.completedPortalIds.length > 0 || doneCount > 0);
 
   screenMenu.innerHTML = `
-    <div class="menu-shell">
-      <header class="menu-topbar">
-        <div class="brand-group">
-          <div class="brand-emblem" aria-hidden="true">🧭</div>
-          <div>
-            <h1 class="brand-title">Guardianes del Oasis Mágico 2.0</h1>
-            <p class="brand-sub">HTML · CSS · JS nativo · Three.js · DCP Mendoza (DGE 2019)</p>
-          </div>
-        </div>
-        <div class="menu-topbar-actions">
-          <button type="button" class="btn btn-outline" id="btn-menu-teacher">
-            📊 Panel Docente · Google Sheets
-          </button>
-        </div>
-      </header>
+    <header class="menu-top-edge">
+      <div class="menu-top-spacer"></div>
+      <button type="button" class="menu-teacher-link" id="btn-menu-teacher" aria-label="Abrir Panel Docente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+        <span>Panel Docente</span>
+      </button>
+    </header>
 
+    <main class="menu-hero-stage">
       ${
         state.migratedNotice
-          ? `<div class="migration-note">✓ Tu partida de la versión 1.1 se migró de forma segura a un perfil independiente 2.0 (se conservó una copia de respaldo).</div>`
+          ? `<div class="menu-notice-inline">Tu partida anterior se migró a un perfil independiente con copia de respaldo.</div>`
           : ''
       }
-
       ${
         !state.storageOk
-          ? `<div class="storage-warning">⚠️ Este navegador tiene el almacenamiento local bloqueado o lleno. Podés jugar igualmente y usar <strong>Exportar respaldo JSON</strong> para no perder tu progreso.</div>`
+          ? `<div class="menu-notice-inline warn">El guardado local está limitado en este navegador. Podés descargar un respaldo desde Perfiles.</div>`
           : ''
       }
 
-      <section class="profiles-panel" aria-label="Perfiles de estudiantes">
-        <div class="profiles-head">
-          <div>
-            <h2>👥 Perfiles en este equipo (${state.profiles.length})</h2>
-            <p>Cada estudiante tiene su propia partida, inventario, álbum y logros separados.</p>
-          </div>
-          <button type="button" class="btn btn-sky btn-sm" id="btn-toggle-new-profile">
-            ${showNewProfileForm ? 'Cancelar' : '+ Nuevo perfil'}
-          </button>
+      <div class="hero-logo">
+        ${buildOasisLogoSvg()}
+        <div class="hero-logo-text">
+          <h1 class="hero-logo-title">
+            Guardianes del <span class="hero-logo-accent">Oasis Mágico</span>
+          </h1>
         </div>
-
-        ${
-          showNewProfileForm
-            ? `
-            <form class="new-profile-bar" id="new-profile-form">
-              <div>
-                <label class="field-label" for="np-name">Nombre o apodo</label>
-                <input id="np-name" type="text" class="field-input" style="min-height:38px;" placeholder="Ej: Mateo R." required />
-              </div>
-              <div>
-                <label class="field-label" for="np-room">Escuela / División</label>
-                <input id="np-room" type="text" class="field-input" style="min-height:38px;" placeholder="Ej: Esc. 1-045 · 3° A" />
-              </div>
-              <div>
-                <label class="field-label" for="np-grade">Grado</label>
-                <select id="np-grade" class="field-select" style="min-height:38px;">
-                  ${[1, 2, 3, 4, 5, 6, 7].map((g) => `<option value="${g}" ${Number(profile.grade) === g ? 'selected' : ''}>${g}° Grado</option>`).join('')}
-                </select>
-              </div>
-              <button type="submit" class="btn btn-primary btn-sm" style="min-height:38px;">Crear</button>
-            </form>`
-            : ''
-        }
-
-        <div class="profiles-list">
-          ${state.profiles
-            .map((p) => {
-              const active = p.id === state.save.profileId;
-              const isConfirm = confirmDeleteProfileId === p.id;
-              return `
-                <div class="profile-chip-card ${active ? 'active' : ''}" data-select-profile="${escapeHtml(p.id)}">
-                  <div class="profile-chip-top">
-                    <span class="profile-chip-name">${escapeHtml(p.studentName)}</span>
-                    <span class="badge ${active ? 'badge-solid-emerald' : 'badge-slate'}">${p.grade}°</span>
-                  </div>
-                  <div class="profile-chip-meta">
-                    <span>Nivel ${p.playerLevel || 1}</span>
-                    <span>✨ ${p.sparks || 0}</span>
-                    <span>${escapeHtml(p.schoolRoom)}</span>
-                  </div>
-                  ${
-                    state.profiles.length > 1
-                      ? `<div class="profile-chip-actions">
-                          ${
-                            isConfirm
-                              ? `<span style="font-size:0.7rem;font-weight:700;color:#be123c;">¿Borrar?</span>
-                                 <button type="button" class="btn btn-danger-solid btn-sm" style="min-height:24px;padding:1px 7px;font-size:0.7rem;" data-del-prof-yes="${escapeHtml(p.id)}">Sí</button>
-                                 <button type="button" class="btn btn-soft btn-sm" style="min-height:24px;padding:1px 7px;font-size:0.7rem;" data-del-prof-no="1">No</button>`
-                              : `<button type="button" class="btn btn-soft btn-sm" style="min-height:24px;padding:1px 7px;font-size:0.7rem;" data-del-prof-ask="${escapeHtml(p.id)}">Eliminar</button>`
-                          }
-                        </div>`
-                      : ''
-                  }
-                </div>`;
-            })
-            .join('')}
-        </div>
-      </section>
-
-      ${
-        state.hasExistingSave
-          ? `
-          <section class="resume-strip" aria-label="Partida guardada">
-            <div class="resume-info">
-              <h2>💾 Perfil activo: ${escapeHtml(profile.studentName || 'Guardián Invitado')} · Nivel ${lvInfo.level} (${escapeHtml(lvInfo.title)})</h2>
-              <div class="resume-stats">
-                <span>✨ <strong class="mono-num">${state.save.sparks}</strong> Chispas</span>
-                <span>🏝️ <strong class="mono-num">${state.save.visitedIslands.length}/4</strong> Islas</span>
-                <span>⭐ <strong class="mono-num">${state.save.completedPortalIds.length}/${PORTAL_NODES.length}</strong> Portales</span>
-                <span>🧰 <strong class="mono-num">${state.save.openedChestIds.length}/6</strong> Cofres</span>
-                <span>📖 <strong class="mono-num">${state.save.collectionItems.length}/16</strong> Álbum</span>
-                ${savedDate ? `<span>Último guardado: ${escapeHtml(savedDate)}</span>` : ''}
-              </div>
-            </div>
-            <div class="resume-actions">
-              <button type="button" class="btn btn-amber" id="btn-resume-play">▶ Continuar aventura</button>
-              ${worldStats.allRestored ? `<button type="button" class="btn btn-primary btn-sm" id="btn-menu-diploma">🏆 Ver Diploma</button>` : ''}
-              <button type="button" class="btn btn-outline btn-sm" id="btn-export-save">⬇ Respaldo JSON</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-import-save">⬆ Restaurar</button>
-              <input type="file" id="menu-import-file" accept="application/json" class="hidden" />
-              ${
-                !confirmNewGame
-                  ? `<button type="button" class="btn btn-soft btn-sm" id="btn-reset-ask">Reiniciar</button>`
-                  : `<span class="inline-confirm">
-                      <span>¿Reiniciar este perfil?</span>
-                      <button type="button" class="btn btn-danger-solid btn-sm" style="min-height:28px;padding:2px 8px;" id="btn-reset-yes">Sí</button>
-                      <button type="button" class="btn btn-soft btn-sm" style="min-height:28px;padding:2px 8px;" id="btn-reset-no">No</button>
-                    </span>`
-              }
-            </div>
-          </section>`
-          : `
-          <div style="display:flex;justify-content:flex-end;gap:8px;align-items:center;">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-import-save">⬆ Restaurar respaldo JSON</button>
-            <input type="file" id="menu-import-file" accept="application/json" class="hidden" />
-          </div>`
-      }
-
-      ${menuFeedback ? `<div class="feedback-banner emerald">${escapeHtml(menuFeedback)}</div>` : ''}
-
-      <div class="menu-grid">
-        <section class="menu-card">
-          <div class="profile-row">
-            <div>
-              <label class="field-label" for="menu-name">Nombre o apodo del Guardián</label>
-              <input id="menu-name" type="text" class="field-input" value="${escapeHtml(profile.studentName)}" placeholder="Ej: Sofía M. (usá apodo o inicial)" />
-            </div>
-            <div>
-              <label class="field-label" for="menu-room">Escuela y División</label>
-              <input id="menu-room" type="text" class="field-input" value="${escapeHtml(profile.schoolRoom)}" placeholder="Ej: Esc. 1-045 · 1° B" />
-            </div>
-          </div>
-
-          <div>
-            <div class="step-heading">1. Elegí tu Ciclo Escolar</div>
-            <div class="cycle-grid">
-              ${[1, 2, 3]
-                .map((c) => {
-                  const sub = c === 1 ? '1°, 2° y 3°' : c === 2 ? '4° y 5°' : '6° y 7°';
-                  return `
-                    <button type="button" class="cycle-btn ${Number(profile.cycle) === c ? 'active' : ''}" data-cycle="${c}">
-                      <strong>${c}° Ciclo</strong>
-                      <span>${sub}</span>
-                    </button>`;
-                })
-                .join('')}
-            </div>
-          </div>
-
-          <div>
-            <div class="step-heading">2. Elegí tu Grado</div>
-            <div class="grade-list">
-              ${gradesInCycle
-                .map((g) => {
-                  const info = GRADE_CYCLE_MAP[g];
-                  const count = getChallengesForGrade(g, bank).length;
-                  return `
-                    <button type="button" class="grade-btn ${Number(profile.grade) === g ? 'active' : ''}" data-grade="${g}">
-                      <div>
-                        <div class="grade-btn-title">
-                          <span>${escapeHtml(info.label)}</span>
-                          <span class="badge badge-solid-emerald">${count} consignas</span>
-                        </div>
-                        <p class="grade-btn-desc">${escapeHtml(info.focus)}</p>
-                      </div>
-                      <span class="grade-age">${escapeHtml(info.ageLabel)}</span>
-                    </button>`;
-                })
-                .join('')}
-            </div>
-          </div>
-
-          <div class="menu-cta-bar">
-            <div class="menu-cta-info">
-              🎓 <strong>${selectedChallenges.length}</strong> consignas en <strong>${selectedAreas.length}</strong> áreas · 6 formatos interactivos.
-            </div>
-            <button type="button" class="btn btn-primary btn-lg" id="btn-start-play">
-              ✨ ${state.hasExistingSave ? 'Explorar Mundo 3D' : `¡Empezar Aventura (${profile.grade}° Grado)!`}
-            </button>
-          </div>
-        </section>
-
-        <aside class="menu-aside">
-          <div class="menu-card">
-            <h2 style="font-size:1.08rem;">Novedades de la versión 2.0</h2>
-            <div class="islands-preview">
-              ${ISLANDS.map((isl) => {
-                const visited = state.save.visitedIslands.includes(isl.id);
-                return `
-                  <div class="island-tile">
-                    <div class="island-tile-head">
-                      <span class="island-dot" style="background:${isl.edgeLight};"></span>
-                      <span>${escapeHtml(isl.name)} ${visited ? '✓' : ''}</span>
-                    </div>
-                    <p>${escapeHtml(isl.subtitle)}</p>
-                  </div>`;
-              }).join('')}
-            </div>
-
-            <div class="tip-box">
-              <strong>💚 El Misterio del Corazón del Oasis</strong>
-              Abrí 6 cofres secretos, reuní 16 fichas en <em>Mi Colección Mágica</em>, subí hasta Nivel 5, personalizá tu capa/mascota y restaurá el Corazón del Oasis.
-            </div>
-          </div>
-
-          <div class="controls-card">
-            <h2>Accesibilidad y controles</h2>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <button type="button" class="btn ${state.globalSettings.ttsEnabled ? 'btn-sky' : 'btn-outline'} btn-sm" id="menu-tts-toggle">
-                🔊 Lectura automática: ${state.globalSettings.ttsEnabled ? 'Sí' : 'No'}
-              </button>
-              <button type="button" class="btn ${state.globalSettings.touchMode === 'on' ? 'btn-primary' : 'btn-outline'} btn-sm" id="menu-touch-toggle">
-                📱 Táctil: ${state.globalSettings.touchMode === 'on' ? 'Siempre' : state.globalSettings.touchMode === 'off' ? 'No' : 'Auto'}
-              </button>
-              <button type="button" class="btn ${state.globalSettings.highContrast ? 'btn-dark' : 'btn-outline'} btn-sm" id="menu-contrast-toggle">
-                ◐ Contraste: ${state.globalSettings.highContrast ? 'Alto' : 'Normal'}
-              </button>
-            </div>
-            <div class="control-item">
-              <span class="control-who p1">Jugador 1</span>
-              <span class="control-desc">WASD/Flechas · Saltar: <strong>Espacio</strong> · Portal/Varita: <strong>E</strong> · Rescate: <strong>R</strong></span>
-            </div>
-            <div class="control-item">
-              <span class="control-who p2">Jugador 2</span>
-              <span class="control-desc">Sumar/Salir: <strong>ENTER</strong> · Flechas · Saltar: <strong>M</strong> · Aura: <strong>K</strong></span>
-            </div>
-          </div>
-        </aside>
       </div>
 
-      <p class="menu-footer-note">
-        Guardianes del Oasis Mágico 2.0 · Sin React · Three.js dedicado al mundo 3D · Perfiles separados en este equipo.
+      <p class="hero-tagline">
+        Explorá cuatro islas flotantes de Mendoza, descubrí cofres secretos y devolvé la luz al Corazón del Oasis.
       </p>
-    </div>`;
 
-  // Eventos del menú
-  screenMenu.querySelector('#btn-menu-teacher')?.addEventListener('click', () => setScreen('TEACHER'));
-  screenMenu.querySelector('#btn-toggle-new-profile')?.addEventListener('click', () => {
-    showNewProfileForm = !showNewProfileForm;
-    renderMenu();
-  });
-  screenMenu.querySelector('#new-profile-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const nm = screenMenu.querySelector('#np-name')?.value?.trim();
-    const rm = screenMenu.querySelector('#np-room')?.value?.trim();
-    const gr = Number(screenMenu.querySelector('#np-grade')?.value || 1);
-    createProfile({ studentName: nm || 'Guardián Invitado', schoolRoom: rm, grade: gr });
-    showNewProfileForm = false;
-    menuFeedback = `Perfil "${nm || 'Guardián Invitado'}" (${gr}° Grado) creado con partida propia.`;
-    renderMenu();
-  });
-
-  screenMenu.querySelectorAll('[data-select-profile]').forEach((card) => {
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
-      const pid = card.getAttribute('data-select-profile');
-      if (pid && pid !== state.save.profileId) {
-        selectProfile(pid);
-        confirmDeleteProfileId = null;
-        menuFeedback = '';
-        renderMenu();
+      ${
+        hasProgress
+          ? `
+          <div class="hero-profile-line">
+            <span>Hola, ${escapeHtml(profile.studentName || 'Guardián')}</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span>Nivel ${lvInfo.level}</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span class="mono-num">${state.save.sparks} chispas</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span class="mono-num">${state.save.completedPortalIds.length}/${PORTAL_NODES.length} portales</span>
+          </div>`
+          : ''
       }
-    });
-  });
 
-  screenMenu.querySelectorAll('[data-del-prof-ask]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      confirmDeleteProfileId = btn.getAttribute('data-del-prof-ask');
-      renderMenu();
-    });
-  });
-  screenMenu.querySelectorAll('[data-del-prof-no]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      confirmDeleteProfileId = null;
-      renderMenu();
-    });
-  });
-  screenMenu.querySelectorAll('[data-del-prof-yes]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const pid = btn.getAttribute('data-del-prof-yes');
-      removeProfile(pid);
-      confirmDeleteProfileId = null;
-      menuFeedback = 'Perfil eliminado de este equipo.';
-      renderMenu();
-    });
-  });
+      <div class="grade-picker-block" role="group" aria-labelledby="grade-picker-heading">
+        <span class="grade-picker-label" id="grade-picker-heading">¿En qué grado estás?</span>
+        <div class="grade-ribbon">
+          ${[1, 2, 3, 4, 5, 6, 7]
+            .map(
+              (g) => `
+              <button
+                type="button"
+                class="grade-step-btn ${activeGrade === g ? 'active' : ''}"
+                data-grade="${g}"
+                aria-pressed="${activeGrade === g ? 'true' : 'false'}"
+                aria-label="${g}° Grado"
+              >${g}°</button>`
+            )
+            .join('')}
+        </div>
+        <div class="grade-picker-summary">
+          <span>${escapeHtml(gradeInfo.label)}</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>${gradeInfo.cycle}° Ciclo</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>${escapeHtml(gradeInfo.ageLabel)}</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>${selectedChallenges.length} desafíos en ${selectedAreas.length} áreas</span>
+        </div>
+      </div>
 
-  screenMenu.querySelector('#menu-tts-toggle')?.addEventListener('click', () => {
-    updateAccessibilitySettings({ ttsEnabled: !state.globalSettings.ttsEnabled });
-    renderMenu();
-  });
-  screenMenu.querySelector('#menu-touch-toggle')?.addEventListener('click', () => {
-    const order = ['auto', 'on', 'off'];
-    const next = order[(order.indexOf(state.globalSettings.touchMode) + 1) % order.length];
-    updateAccessibilitySettings({ touchMode: next });
-    renderMenu();
-  });
-  screenMenu.querySelector('#menu-contrast-toggle')?.addEventListener('click', () => {
-    updateAccessibilitySettings({ highContrast: !state.globalSettings.highContrast });
-    renderMenu();
-  });
+      <div class="hero-cta-row">
+        <button type="button" class="btn-adventure-cta" id="btn-start-play">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.8-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
+          </svg>
+          <span>Comenzar aventura</span>
+        </button>
+      </div>
 
+      ${menuFeedback ? `<div class="menu-toast-inline">${escapeHtml(menuFeedback)}</div>` : ''}
+
+      <nav class="menu-secondary-bar" aria-label="Opciones del juego">
+        <button type="button" class="menu-quiet-btn" id="btn-open-profiles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Perfiles (${state.profiles.length})</span>
+        </button>
+
+        <button type="button" class="menu-quiet-btn" id="btn-open-options">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+          <span>Opciones</span>
+        </button>
+
+        ${
+          worldStats.allRestored
+            ? `<button type="button" class="menu-quiet-btn" id="btn-menu-diploma">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                  <path d="M4 22h16" />
+                  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                </svg>
+                <span>Ver Diploma</span>
+              </button>`
+            : ''
+        }
+      </nav>
+    </main>
+
+    <footer class="menu-bottom-edge">
+      <span class="menu-world-caption">Oasis Esmeralda · Diques Flotantes · Desierto del Secano · Cordillera de Cristal</span>
+    </footer>
+  `;
+
+  screenMenu.querySelector('#btn-menu-teacher')?.addEventListener('click', () => setScreen('TEACHER'));
   screenMenu.querySelector('#btn-start-play')?.addEventListener('click', () => {
     const cleanName = state.save.profile.studentName.trim() || 'Guardián Invitado';
     updateProfile({ studentName: cleanName });
+    menuFeedback = '';
     state.toastMsg = `¡Bienvenido/a ${cleanName}! Movete con WASD, Flechas, Clic o Táctil · Varita [E]`;
     setScreen('PLAYING');
-  });
-  screenMenu.querySelector('#btn-resume-play')?.addEventListener('click', () => setScreen('PLAYING'));
-  screenMenu.querySelector('#btn-menu-diploma')?.addEventListener('click', () => {
-    state.activeModal = 'finale';
-    syncModal();
-  });
-
-  screenMenu.querySelector('#menu-name')?.addEventListener('input', (e) => {
-    state.save.profile.studentName = e.target.value;
-    updateProfile({ studentName: e.target.value });
-  });
-  screenMenu.querySelector('#menu-room')?.addEventListener('input', (e) => {
-    state.save.profile.schoolRoom = e.target.value;
-    updateProfile({ schoolRoom: e.target.value });
-  });
-
-  screenMenu.querySelectorAll('[data-cycle]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const c = Number(btn.getAttribute('data-cycle'));
-      const defaultGrade = c === 1 ? 1 : c === 2 ? 4 : 6;
-      updateProfile({ cycle: c, grade: defaultGrade });
-      renderMenu();
-    });
   });
 
   screenMenu.querySelectorAll('[data-grade]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      updateProfile({ grade: Number(btn.getAttribute('data-grade')) });
+      const g = Number(btn.getAttribute('data-grade'));
+      const cycle = GRADE_CYCLE_MAP[g]?.cycle || 1;
+      menuFeedback = '';
+      updateProfile({ grade: g, cycle });
       renderMenu();
     });
   });
 
-  screenMenu.querySelector('#btn-export-save')?.addEventListener('click', () => {
-    const json = exportProgressBackupJson(state.save, state.events);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `respaldo_guardianes_oasis_v2_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    menuFeedback = 'Respaldo JSON de tu progreso descargado.';
-    renderMenu();
+  screenMenu.querySelector('#btn-open-profiles')?.addEventListener('click', () => {
+    menuModalMode = 'profiles';
+    renderMenuModal();
   });
 
-  const importInput = screenMenu.querySelector('#menu-import-file');
-  screenMenu.querySelector('#btn-import-save')?.addEventListener('click', () => importInput?.click());
-  importInput?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const { saveData, events } = parseProgressBackupJson(reader.result);
-        restoreFullBackup(saveData, events);
-        menuFeedback = '¡Progreso restaurado correctamente desde el archivo JSON!';
-      } catch {
-        menuFeedback = 'El archivo seleccionado no es un respaldo válido.';
-      }
+  screenMenu.querySelector('#btn-open-options')?.addEventListener('click', () => {
+    menuModalMode = 'options';
+    renderMenuModal();
+  });
+
+  screenMenu.querySelector('#btn-menu-diploma')?.addEventListener('click', () => {
+    state.activeModal = 'finale';
+    syncModal();
+  });
+}
+
+function renderMenuModal() {
+  if (!menuModalMode) {
+    modalRoot.classList.add('hidden');
+    modalRoot.innerHTML = '';
+    return;
+  }
+
+  const profile = state.save.profile;
+  const savedDate = state.save.savedAt
+    ? new Date(state.save.savedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
+    : null;
+
+  modalRoot.classList.remove('hidden');
+
+  if (menuModalMode === 'profiles') {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" id="menu-modal-backdrop">
+        <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="pm-title">
+          <div class="modal-header">
+            <div>
+              <h2 id="pm-title">Perfiles en este equipo (${state.profiles.length})</h2>
+              <p style="font-size:0.82rem;color:#475569;margin-top:2px;">Cada estudiante guarda su partida, álbum y logros por separado.</p>
+            </div>
+            <button type="button" class="modal-close" id="menu-modal-close" aria-label="Cerrar">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="menu-modal-section">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h3>Perfil activo</h3>
+                <button type="button" class="btn btn-sky btn-sm" id="btn-toggle-new-profile">
+                  ${showNewProfileForm ? 'Cancelar' : '+ Nuevo perfil'}
+                </button>
+              </div>
+              <div class="menu-modal-grid2">
+                <div>
+                  <label class="field-label" for="pm-name">Nombre o apodo</label>
+                  <input id="pm-name" type="text" class="field-input" value="${escapeHtml(profile.studentName)}" placeholder="Ej: Sofía M." />
+                </div>
+                <div>
+                  <label class="field-label" for="pm-room">Escuela y División</label>
+                  <input id="pm-room" type="text" class="field-input" value="${escapeHtml(profile.schoolRoom)}" placeholder="Ej: Esc. 1-045 · 3° A" />
+                </div>
+              </div>
+              ${savedDate ? `<p style="font-size:0.76rem;color:#64748b;">Último guardado: ${escapeHtml(savedDate)}</p>` : ''}
+
+              ${
+                showNewProfileForm
+                  ? `
+                  <form class="new-profile-bar" id="new-profile-form">
+                    <div>
+                      <label class="field-label" for="np-name">Nombre o apodo</label>
+                      <input id="np-name" type="text" class="field-input" style="min-height:38px;" placeholder="Ej: Mateo R." required />
+                    </div>
+                    <div>
+                      <label class="field-label" for="np-room">Escuela / División</label>
+                      <input id="np-room" type="text" class="field-input" style="min-height:38px;" placeholder="Ej: Esc. 1-045 · 3° A" />
+                    </div>
+                    <div>
+                      <label class="field-label" for="np-grade">Grado</label>
+                      <select id="np-grade" class="field-select" style="min-height:38px;">
+                        ${[1, 2, 3, 4, 5, 6, 7].map((g) => `<option value="${g}" ${Number(profile.grade) === g ? 'selected' : ''}>${g}° Grado</option>`).join('')}
+                      </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm" style="min-height:38px;">Crear</button>
+                  </form>`
+                  : ''
+              }
+            </div>
+
+            <div class="menu-modal-section">
+              <h3>Cambiar de perfil</h3>
+              <div class="profiles-list">
+                ${state.profiles
+                  .map((p) => {
+                    const active = p.id === state.save.profileId;
+                    const isConfirm = confirmDeleteProfileId === p.id;
+                    return `
+                      <div class="profile-chip-card ${active ? 'active' : ''}" data-select-profile="${escapeHtml(p.id)}">
+                        <div class="profile-chip-top">
+                          <span class="profile-chip-name">${escapeHtml(p.studentName)}</span>
+                          <span class="badge ${active ? 'badge-solid-emerald' : 'badge-slate'}">${p.grade}°</span>
+                        </div>
+                        <div class="profile-chip-meta">
+                          <span>Nivel ${p.playerLevel || 1}</span>
+                          <span>${p.sparks || 0} chispas</span>
+                          <span>${escapeHtml(p.schoolRoom)}</span>
+                        </div>
+                        ${
+                          state.profiles.length > 1
+                            ? `<div class="profile-chip-actions">
+                                ${
+                                  isConfirm
+                                    ? `<span style="font-size:0.7rem;font-weight:700;color:#be123c;">¿Borrar?</span>
+                                       <button type="button" class="btn btn-danger-solid btn-sm" style="min-height:26px;padding:2px 8px;font-size:0.72rem;" data-del-prof-yes="${escapeHtml(p.id)}">Sí</button>
+                                       <button type="button" class="btn btn-soft btn-sm" style="min-height:26px;padding:2px 8px;font-size:0.72rem;" data-del-prof-no="1">No</button>`
+                                    : `<button type="button" class="btn btn-soft btn-sm" style="min-height:26px;padding:2px 8px;font-size:0.72rem;" data-del-prof-ask="${escapeHtml(p.id)}">Eliminar</button>`
+                                }
+                              </div>`
+                            : ''
+                        }
+                      </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="menu-modal-section">
+              <h3>Respaldo y mantenimiento</h3>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-export-save">Descargar respaldo JSON</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-import-save">Restaurar respaldo JSON</button>
+                <input type="file" id="menu-import-file" accept="application/json" class="hidden" />
+                ${
+                  !confirmNewGame
+                    ? `<button type="button" class="btn btn-danger btn-sm" id="btn-reset-ask">Reiniciar este perfil</button>`
+                    : `<span class="inline-confirm" style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#be123c;">
+                        <span>¿Reiniciar progreso?</span>
+                        <button type="button" class="btn btn-danger-solid btn-sm" id="btn-reset-yes">Sí, reiniciar</button>
+                        <button type="button" class="btn btn-soft btn-sm" id="btn-reset-no">Cancelar</button>
+                      </span>`
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    modalRoot.querySelector('#pm-name')?.addEventListener('input', (e) => {
+      state.save.profile.studentName = e.target.value;
+      updateProfile({ studentName: e.target.value });
       renderMenu();
-    };
-    reader.readAsText(file);
-  });
+    });
+    modalRoot.querySelector('#pm-room')?.addEventListener('input', (e) => {
+      state.save.profile.schoolRoom = e.target.value;
+      updateProfile({ schoolRoom: e.target.value });
+    });
+    modalRoot.querySelector('#btn-toggle-new-profile')?.addEventListener('click', () => {
+      showNewProfileForm = !showNewProfileForm;
+      renderMenuModal();
+    });
+    modalRoot.querySelector('#new-profile-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nm = modalRoot.querySelector('#np-name')?.value?.trim();
+      const rm = modalRoot.querySelector('#np-room')?.value?.trim();
+      const gr = Number(modalRoot.querySelector('#np-grade')?.value || 1);
+      createProfile({ studentName: nm || 'Guardián Invitado', schoolRoom: rm, grade: gr });
+      showNewProfileForm = false;
+      menuFeedback = `Perfil "${nm || 'Guardián Invitado'}" (${gr}° Grado) creado.`;
+      renderMenu();
+      renderMenuModal();
+    });
+    modalRoot.querySelectorAll('[data-select-profile]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const pid = card.getAttribute('data-select-profile');
+        if (pid && pid !== state.save.profileId) {
+          selectProfile(pid);
+          confirmDeleteProfileId = null;
+          menuFeedback = '';
+          renderMenu();
+          renderMenuModal();
+        }
+      });
+    });
+    modalRoot.querySelectorAll('[data-del-prof-ask]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        confirmDeleteProfileId = btn.getAttribute('data-del-prof-ask');
+        renderMenuModal();
+      });
+    });
+    modalRoot.querySelectorAll('[data-del-prof-no]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        confirmDeleteProfileId = null;
+        renderMenuModal();
+      });
+    });
+    modalRoot.querySelectorAll('[data-del-prof-yes]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btn.getAttribute('data-del-prof-yes');
+        removeProfile(pid);
+        confirmDeleteProfileId = null;
+        menuFeedback = 'Perfil eliminado de este equipo.';
+        renderMenu();
+        renderMenuModal();
+      });
+    });
+    modalRoot.querySelector('#btn-export-save')?.addEventListener('click', () => {
+      const json = exportProgressBackupJson(state.save, state.events);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo_guardianes_oasis_v2_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      menuFeedback = 'Respaldo JSON descargado.';
+      closeMenuModal();
+      renderMenu();
+    });
+    const importInput = modalRoot.querySelector('#menu-import-file');
+    modalRoot.querySelector('#btn-import-save')?.addEventListener('click', () => importInput?.click());
+    importInput?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const { saveData, events } = parseProgressBackupJson(reader.result);
+          restoreFullBackup(saveData, events);
+          menuFeedback = 'Progreso restaurado correctamente desde el archivo JSON.';
+        } catch {
+          menuFeedback = 'El archivo seleccionado no es un respaldo válido.';
+        }
+        closeMenuModal();
+        renderMenu();
+      };
+      reader.readAsText(file);
+    });
+    modalRoot.querySelector('#btn-reset-ask')?.addEventListener('click', () => {
+      confirmNewGame = true;
+      renderMenuModal();
+    });
+    modalRoot.querySelector('#btn-reset-no')?.addEventListener('click', () => {
+      confirmNewGame = false;
+      renderMenuModal();
+    });
+    modalRoot.querySelector('#btn-reset-yes')?.addEventListener('click', () => {
+      resetAdventureProgress();
+      confirmNewGame = false;
+      menuFeedback = 'Se reinició este perfil (tu nombre y grado se conservaron).';
+      closeMenuModal();
+      renderMenu();
+    });
+  } else if (menuModalMode === 'options') {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" id="menu-modal-backdrop">
+        <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="opt-title">
+          <div class="modal-header">
+            <h2 id="opt-title">Opciones y controles</h2>
+            <button type="button" class="modal-close" id="menu-modal-close" aria-label="Cerrar">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="menu-modal-section">
+              <h3>Accesibilidad</h3>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" class="btn ${state.globalSettings.ttsEnabled ? 'btn-sky' : 'btn-outline'} btn-sm" id="menu-tts-toggle">
+                  Lectura en voz alta: ${state.globalSettings.ttsEnabled ? 'Sí' : 'No'}
+                </button>
+                <button type="button" class="btn ${state.globalSettings.touchMode === 'on' ? 'btn-primary' : 'btn-outline'} btn-sm" id="menu-touch-toggle">
+                  Controles táctiles: ${state.globalSettings.touchMode === 'on' ? 'Siempre' : state.globalSettings.touchMode === 'off' ? 'No' : 'Auto'}
+                </button>
+                <button type="button" class="btn ${state.globalSettings.highContrast ? 'btn-dark' : 'btn-outline'} btn-sm" id="menu-contrast-toggle">
+                  Contraste: ${state.globalSettings.highContrast ? 'Alto' : 'Normal'}
+                </button>
+              </div>
+            </div>
 
-  screenMenu.querySelector('#btn-reset-ask')?.addEventListener('click', () => {
-    confirmNewGame = true;
-    renderMenu();
-  });
-  screenMenu.querySelector('#btn-reset-no')?.addEventListener('click', () => {
-    confirmNewGame = false;
-    renderMenu();
-  });
-  screenMenu.querySelector('#btn-reset-yes')?.addEventListener('click', () => {
-    resetAdventureProgress();
-    confirmNewGame = false;
-    menuFeedback = 'Se reinició este perfil (tu nombre y grado se conservaron).';
-    renderMenu();
+            <div class="menu-modal-section">
+              <h3>Cómo jugar</h3>
+              <div class="menu-controls-list">
+                <div class="control-item">
+                  <span class="control-who p1">Jugador 1</span>
+                  <span class="control-desc">WASD / Flechas / Clic · Saltar: <strong>Espacio</strong> · Portal/Varita: <strong>E</strong> · Rescate: <strong>R</strong></span>
+                </div>
+                <div class="control-item">
+                  <span class="control-who p2">Jugador 2</span>
+                  <span class="control-desc">Sumar/Salir: <strong>ENTER</strong> · Flechas · Saltar: <strong>M</strong> · Aura: <strong>K</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    modalRoot.querySelector('#menu-tts-toggle')?.addEventListener('click', () => {
+      updateAccessibilitySettings({ ttsEnabled: !state.globalSettings.ttsEnabled });
+      renderMenuModal();
+    });
+    modalRoot.querySelector('#menu-touch-toggle')?.addEventListener('click', () => {
+      const order = ['auto', 'on', 'off'];
+      const next = order[(order.indexOf(state.globalSettings.touchMode) + 1) % order.length];
+      updateAccessibilitySettings({ touchMode: next });
+      renderMenuModal();
+    });
+    modalRoot.querySelector('#menu-contrast-toggle')?.addEventListener('click', () => {
+      updateAccessibilitySettings({ highContrast: !state.globalSettings.highContrast });
+      renderMenuModal();
+    });
+  }
+
+  modalRoot.querySelector('#menu-modal-close')?.addEventListener('click', closeMenuModal);
+  modalRoot.querySelector('#menu-modal-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'menu-modal-backdrop') closeMenuModal();
   });
 }
 
@@ -549,7 +669,6 @@ function renderMenu() {
    ========================================================================== */
 function renderGameShell() {
   screenGame.innerHTML = `
-    <div id="game-viewport" class="game-viewport"></div>
     <div id="nearby-portal-box" class="nearby-portal-prompt hidden"></div>
     <div id="hud-top-left" class="hud-top-left"></div>
     <div id="tutorial-root"></div>
@@ -634,23 +753,29 @@ function renderTutorialOverlay() {
   });
 }
 
-function mountWorld3D() {
-  const viewport = screenGame.querySelector('#game-viewport');
-  if (!viewport) return;
+function ensureWorld3D(menuMode) {
+  if (!worldCanvasHost) return;
+  if (worldEngine) {
+    worldEngine.setMenuMode(menuMode);
+    worldEngine.handleResize();
+    return;
+  }
 
-  worldEngine = new World3DEngine(viewport, {
-    getSnapshot: () => ({
-      paused: state.activeModal !== null,
-      coopActive: state.coopActive,
-      cameraOverview: state.cameraOverview,
-      craftedTools: state.save.craftedTools,
-      collectedElementIds: state.save.collectedElementIds,
-      collectedSparkIds: state.save.collectedSparkIds,
-      completedPortalIds: state.save.completedPortalIds,
-      openedChestIds: state.save.openedChestIds,
-      equippedCosmetics: state.save.equippedCosmetics,
-      currentIslandId: state.currentIslandId,
-    }),
+  try {
+    worldEngine = new World3DEngine(worldCanvasHost, {
+      getSnapshot: () => ({
+        menuMode: state.screen === 'MENU',
+        paused: state.activeModal !== null,
+        coopActive: state.coopActive,
+        cameraOverview: state.cameraOverview,
+        craftedTools: state.save.craftedTools,
+        collectedElementIds: state.save.collectedElementIds,
+        collectedSparkIds: state.save.collectedSparkIds,
+        completedPortalIds: state.save.completedPortalIds,
+        openedChestIds: state.save.openedChestIds,
+        equippedCosmetics: state.save.equippedCosmetics,
+        currentIslandId: state.currentIslandId,
+      }),
     onMoved: () => advanceTutorialIfKind('move'),
     onJumped: () => advanceTutorialIfKind('jump'),
     onToggleCoop: (active) => {
@@ -732,10 +857,15 @@ function mountWorld3D() {
       state.toastMsg = msg;
       updateBottomDock();
     },
-    onContextLost: (lost) => {
-      screenGame.querySelector('#context-lost-box')?.classList.toggle('hidden', !lost);
-    },
-  });
+      onContextLost: (lost) => {
+        screenGame.querySelector('#context-lost-box')?.classList.toggle('hidden', !lost);
+      },
+    });
+  } catch (err) {
+    // Respaldo visual: si WebGL no está disponible, se mantiene el fondo celeste-andino CSS
+    console.warn('No se pudo iniciar la escena 3D WebGL:', err);
+    worldEngine = null;
+  }
 }
 
 function updateGameHud() {

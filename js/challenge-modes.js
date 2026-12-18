@@ -187,6 +187,31 @@ export function buildDiscoveryCards(challenge) {
  * Una pareja siempre evalúa directamente la respuesta de la consigna.
  */
 export function buildMatchPairs(challenge) {
+  const seed = hashString(challenge.id);
+
+  // Parejas personalizadas creadas desde el Panel Docente
+  if (Array.isArray(challenge.matchPairs) && challenge.matchPairs.length >= 2) {
+    const cleanPairs = challenge.matchPairs
+      .filter((p) => p && String(p.left || '').trim() && String(p.right || '').trim())
+      .map((p, idx) => ({
+        id: `p_custom_${idx}`,
+        left: String(p.left).trim(),
+        right: String(p.right).trim(),
+        isChallengeAnswer: idx === 0,
+      }));
+    if (cleanPairs.length >= 2) {
+      const rightItems = cleanPairs.map((p, idx) => ({
+        id: `r_custom_${idx}`,
+        pairId: p.id,
+        text: p.right,
+        label: p.right,
+        isWrong: false,
+      }));
+      rightItems.sort((a, b) => hashString(a.text + seed) - hashString(b.text + seed));
+      return { pairs: cleanPairs, rightItems };
+    }
+  }
+
   const correctOpt = String(challenge.options?.[challenge.correctIndex] || '');
   const islandNames = {
     oasis_esmeralda: 'Oasis Esmeralda',
@@ -221,15 +246,15 @@ export function buildMatchPairs(challenge) {
     .filter((_, idx) => idx !== challenge.correctIndex)
     .slice(0, 1);
 
-  const seed = hashString(challenge.id);
   const rightItems = [
-    { id: 'r_main', pairId: 'p_main', text: correctOpt, isWrong: false },
-    { id: 'r_axis', pairId: 'p_axis', text: pairs[1].right, isWrong: false },
-    { id: 'r_island', pairId: 'p_island', text: pairs[2].right, isWrong: false },
+    { id: 'r_main', pairId: 'p_main', text: correctOpt, label: correctOpt, isWrong: false },
+    { id: 'r_axis', pairId: 'p_axis', text: pairs[1].right, label: pairs[1].right, isWrong: false },
+    { id: 'r_island', pairId: 'p_island', text: pairs[2].right, label: pairs[2].right, isWrong: false },
     ...wrongOpts.map((w, i) => ({
       id: `r_wrong_${i}`,
       pairId: '__wrong__',
       text: String(w),
+      label: String(w),
       isWrong: true,
     })),
   ];
@@ -249,6 +274,7 @@ export function buildOrderItems(challenge) {
   const items = (challenge.options || []).map((text, idx) => ({
     origIdx: idx,
     text: String(text),
+    label: String(text),
     isCorrect: idx === challenge.correctIndex,
   }));
   items.sort((a, b) => hashString(a.text + ':' + seed) - hashString(b.text + ':' + seed));

@@ -338,7 +338,7 @@ function renderInteractiveStage(challenge, rt) {
                 const isDone = !r.isWrong && rt.matchedIds.includes(r.pairId);
                 return `
                   <button type="button" class="match-card right ${isDone ? 'matched' : ''}" data-match-right="${r.id}" ${isDone || rt.solved ? 'disabled' : ''}>
-                    ${isDone ? '✓ ' : ''}${escapeHtml(r.label)}
+                    ${isDone ? '✓ ' : ''}${escapeHtml(r.label || r.text)}
                   </button>`;
               })
               .join('')}
@@ -358,7 +358,7 @@ function renderInteractiveStage(challenge, rt) {
       <div class="interaction-stage order-stage">
         <div class="order-target-slot ${selectedObj ? 'filled' : ''}">
           <span class="order-slot-label">Puesto 1 · Tu elección</span>
-          <span class="order-slot-value">${selectedObj ? escapeHtml(selectedObj.label) : 'Tocá una ficha abajo para ubicarla acá'}</span>
+          <span class="order-slot-value">${selectedObj ? escapeHtml(selectedObj.label || selectedObj.text) : 'Tocá una ficha abajo para ubicarla acá'}</span>
         </div>
 
         <div class="order-tray">
@@ -368,7 +368,7 @@ function renderInteractiveStage(challenge, rt) {
               const isWrong = rt.lastWrongOrigIdx === it.origIdx && !rt.solved;
               return `
                 <button type="button" class="order-tile ${isSelected ? 'selected' : ''} ${isWrong ? 'wrong' : ''}" data-order-idx="${it.origIdx}" ${rt.solved ? 'disabled' : ''}>
-                  <span>${escapeHtml(it.label)}</span>
+                  <span>${escapeHtml(it.label || it.text)}</span>
                 </button>`;
             })
             .join('')}
@@ -459,7 +459,8 @@ function renderChallengeModal(root, onClose) {
   const modeMeta = rt.simpleFallback
     ? { label: 'Opción simple', instruction: 'Elegí la respuesta correcta entre las 3 opciones.' }
     : rt.meta;
-  const canToggleSimple = rt.activityType !== 'multiple_choice' && !rt.solved;
+  const canToggleSimple =
+    rt.activityType !== 'multiple_choice' && rt.activityType !== 'true_false' && !rt.solved;
   const speechOk = isSpeechSupported();
 
   root.innerHTML = `

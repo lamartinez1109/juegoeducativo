@@ -29,6 +29,15 @@ function hashString(str) {
  */
 export function getBalancedOptions(challenge) {
   const opts = Array.isArray(challenge?.options) ? challenge.options : [];
+  if (challenge?.type === 'true_false') {
+    const tfOpts = opts.length === 2 ? opts : ['Verdadero', 'Falso'];
+    return tfOpts.map((text, origIdx) => ({
+      text,
+      origIdx,
+      displayIdx: origIdx,
+      isCorrect: origIdx === Number(challenge.correctIndex),
+    }));
+  }
   if (opts.length <= 1) {
     return opts.map((text, origIdx) => ({ text, origIdx, displayIdx: origIdx }));
   }
@@ -75,7 +84,7 @@ export function resolveActivityType(challenge) {
   const explicit = String(challenge.type || '').trim();
   if (
     explicit &&
-    ['multiple_choice', 'match', 'order', 'complete', 'classify', 'visual_lab'].includes(explicit)
+    ['multiple_choice', 'match', 'order', 'complete', 'classify', 'visual_lab', 'true_false'].includes(explicit)
   ) {
     if (explicit === 'visual_lab' && !buildNumericLabSpec(challenge)) {
       return 'multiple_choice';

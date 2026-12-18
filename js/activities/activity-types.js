@@ -40,6 +40,12 @@ export const ACTIVITY_TYPES = {
     instruction: 'Ajustá el control visual hasta alcanzar el valor exacto y comprobá.',
     badge: 'Experimentar',
   },
+  true_false: {
+    id: 'true_false',
+    label: 'Verdadero o falso',
+    instruction: 'Leé la afirmación y elegí si es Verdadera o Falsa.',
+    badge: 'V o F',
+  },
 };
 
 export function getActivityTypeMeta(typeId) {

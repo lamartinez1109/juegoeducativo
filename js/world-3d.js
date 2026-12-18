@@ -60,6 +60,11 @@ export class World3DEngine {
     this.lastReportCoop = false;
     this.touchMove = { x: 0, y: 0 };
     this.reportedMoveOnce = false;
+    this.menuMode = Boolean(this.callbacks.getSnapshot().menuMode);
+    this.menuPointer = { x: 0, y: 0 };
+    this.prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
@@ -343,6 +348,13 @@ export class World3DEngine {
     if (!isSoftwareGl) renderer.compile(scene, camera);
 
     this._onPointerDown = (ev) => this.handlePointerDown(ev);
+    this._onPointerMove = (ev) => {
+      if (!this.menuMode || this.prefersReducedMotion) return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      this.menuPointer.x = (ev.clientX / w) * 2 - 1;
+      this.menuPointer.y = (ev.clientY / h) * 2 - 1;
+    };
     this._onResize = () => this.handleResize();
     this._onKeyDown = (ev) => this.handleKeyDown(ev);
     this._onKeyUp = (ev) => {
@@ -350,9 +362,19 @@ export class World3DEngine {
     };
 
     renderer.domElement.addEventListener('pointerdown', this._onPointerDown);
+    window.addEventListener('pointermove', this._onPointerMove, { passive: true });
     window.addEventListener('resize', this._onResize);
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+
+    if (this.menuMode) {
+      // Colocar la cámara directamente en el encuadre heroico del menú desde el primer cuadro
+      const heroPose = this._computeMenuCameraPose(0);
+      this.camera.position.copy(heroPose.pos);
+      this._currentLook.copy(heroPose.look);
+      this.camera.lookAt(this._currentLook);
+      if (this.missionArrow) this.missionArrow.visible = false;
+    }
 
     this.clock = new THREE.Clock();
     this.elapsed = 0;
@@ -422,7 +444,60 @@ export class World3DEngine {
     }
   }
 
+  setMenuMode(active) {
+    this.menuMode = Boolean(active);
+    this.keys = {};
+    this.clickTarget = null;
+    this.touchMove = { x: 0, y: 0 };
+    if (this.menuMode) {
+      this.menuPointer.x = 0;
+      this.menuPointer.y = 0;
+      if (this.missionArrow) this.missionArrow.visible = false;
+      this.callbacks.onNearbyPortal?.(null);
+    } else {
+      // Al entrar en juego, reponer el brazo del Guardián a su postura neutra
+      if (this.p1?.mesh?.userData?.leftArm) {
+        this.p1.mesh.userData.leftArm.rotation.z = 0;
+      }
+      if (this.p1?.mesh?.userData?.headGroup) {
+        this.p1.mesh.userData.headGroup.rotation.y = 0;
+      }
+    }
+  }
+
+  _computeMenuCameraPose(t) {
+    const p1 = this.p1;
+    const isPortrait = this.camera.aspect < 1.05;
+    const drift = this.prefersReducedMotion ? 0 : t;
+    const px = this.prefersReducedMotion ? 0 : this.menuPointer.x;
+    const py = this.prefersReducedMotion ? 0 : this.menuPointer.y;
+
+    if (isPortrait) {
+      return {
+        pos: new THREE.Vector3(
+          p1.x + 2.4 + Math.sin(drift * 0.25) * 0.65 + px * 0.4,
+          3.55 - py * 0.25,
+          p1.z + 6.9 + Math.cos(drift * 0.2) * 0.35
+        ),
+        look: new THREE.Vector3(p1.x, 0.72, p1.z - 0.3),
+      };
+    }
+
+    // Encuadre cinematográfico: ubica al Guardián en el tercio derecho y deja despejada la izquierda para el logo y el botón
+    const camX = p1.x + 2.45 + Math.sin(drift * 0.26) * 0.85 + px * 0.55;
+    const camY = 2.65 + Math.sin(drift * 0.35) * 0.14 - py * 0.28;
+    const camZ = p1.z + 5.75 + Math.cos(drift * 0.22) * 0.45;
+    const lookX = p1.x - 1.95 + Math.sin(drift * 0.18) * 0.22;
+    const lookY = 1.2 + Math.sin(drift * 0.28) * 0.05;
+    const lookZ = p1.z - 0.55;
+    return {
+      pos: new THREE.Vector3(camX, camY, camZ),
+      look: new THREE.Vector3(lookX, lookY, lookZ),
+    };
+  }
+
   handleInteract(who) {
+    if (this.menuMode) return;
     const snap = this.callbacks.getSnapshot();
     if (snap.paused) return;
     const actor = who === 'p1' ? this.p1 : this.p2;
@@ -481,6 +556,7 @@ export class World3DEngine {
   }
 
   handleKeyDown(e) {
+    if (this.menuMode) return;
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -532,6 +608,7 @@ export class World3DEngine {
   }
 
   handlePointerDown(ev) {
+    if (this.menuMode) return;
     const snap = this.callbacks.getSnapshot();
     if (snap.paused || ev.button !== 0) return;
 
@@ -669,9 +746,25 @@ export class World3DEngine {
     const snap = this.callbacks.getSnapshot();
     const p1 = this.p1;
     const p2 = this.p2;
-    p2.mesh.visible = snap.coopActive;
+    p2.mesh.visible = !this.menuMode && snap.coopActive;
 
-    if (!snap.paused) {
+    if (this.menuMode) {
+      // Animación acogedora del Guardián principal en el menú
+      const ud = p1.mesh.userData;
+      const t = this.prefersReducedMotion ? 0 : this.elapsed;
+      p1.mesh.position.set(p1.x, 0, p1.z);
+      ud.actorPivot.position.y = Math.sin(t * 1.9) * 0.045;
+      ud.actorPivot.rotation.y = 0.28 + Math.sin(t * 0.55) * 0.14;
+      ud.leftLeg.rotation.x = 0;
+      ud.rightLeg.rotation.x = 0;
+      ud.leftArm.rotation.x = -0.15;
+      ud.leftArm.rotation.z = -0.35 - Math.sin(t * 2.8) * 0.24;
+      ud.rightArm.rotation.x = -0.32 + Math.sin(t * 1.6) * 0.08;
+      ud.cape.rotation.x = 0.26 + Math.sin(t * 2.4) * 0.08;
+      ud.wandStar.rotation.y += dt * 3.1;
+      ud.headGroup.rotation.y = Math.sin(t * 0.9) * 0.12;
+      ud.auraRing.visible = false;
+    } else if (!snap.paused) {
       let ix1 = (this.keys['KeyD'] ? 1 : 0) - (this.keys['KeyA'] ? 1 : 0) + this.touchMove.x;
       let iz1 = (this.keys['KeyS'] ? 1 : 0) - (this.keys['KeyW'] ? 1 : 0) + this.touchMove.y;
       if (!snap.coopActive) {
@@ -770,12 +863,14 @@ export class World3DEngine {
       }
     }
 
-    // Aviso de portal cercano
+    // Aviso de portal cercano (solo durante partida activa)
     let nearLabel = null;
-    for (const node of PORTAL_NODES) {
-      if (Math.hypot(p1.x - node.x, p1.z - node.y) < 1.9) {
-        nearLabel = `[E] o Clic · ${node.label} (${node.areaHint || 'Desafío'})`;
-        break;
+    if (!this.menuMode) {
+      for (const node of PORTAL_NODES) {
+        if (Math.hypot(p1.x - node.x, p1.z - node.y) < 1.9) {
+          nearLabel = `[E] o Clic · ${node.label} (${node.areaHint || 'Desafío'})`;
+          break;
+        }
       }
     }
     if (nearLabel !== this.lastPortalHint) {
@@ -948,23 +1043,27 @@ export class World3DEngine {
       );
     }
 
-    // Flecha guía hacia el portal pendiente más cercano
+    // Flecha guía hacia el portal pendiente más cercano (oculta en menú principal)
     if (this.missionArrow) {
-      let best = null;
-      let bestDist = Infinity;
-      for (const node of PORTAL_NODES) {
-        if (snap.completedPortalIds.includes(node.id)) continue;
-        const d = Math.hypot(node.x - p1.x, node.y - p1.z);
-        if (d < bestDist) {
-          bestDist = d;
-          best = node;
-        }
-      }
-      if (best && bestDist > 1.8) {
-        this.missionArrow.visible = true;
-        this.missionArrow.rotation.y = Math.atan2(best.x - p1.x, best.y - p1.z);
-      } else {
+      if (this.menuMode) {
         this.missionArrow.visible = false;
+      } else {
+        let best = null;
+        let bestDist = Infinity;
+        for (const node of PORTAL_NODES) {
+          if (snap.completedPortalIds.includes(node.id)) continue;
+          const d = Math.hypot(node.x - p1.x, node.y - p1.z);
+          if (d < bestDist) {
+            bestDist = d;
+            best = node;
+          }
+        }
+        if (best && bestDist > 1.8) {
+          this.missionArrow.visible = true;
+          this.missionArrow.rotation.y = Math.atan2(best.x - p1.x, best.y - p1.z);
+        } else {
+          this.missionArrow.visible = false;
+        }
       }
     }
 
@@ -1081,7 +1180,11 @@ export class World3DEngine {
     }
 
     // Cámara suave
-    if (snap.cameraOverview) {
+    if (this.menuMode) {
+      const heroPose = this._computeMenuCameraPose(this.elapsed);
+      this._camLookTarget.copy(heroPose.look);
+      this._camTargetPos.copy(heroPose.pos);
+    } else if (snap.cameraOverview) {
       this._camLookTarget.set(21.0, 0.2, 19.5);
       this._camTargetPos.set(21.0, 35.0, 51.0);
     } else {
@@ -1112,6 +1215,7 @@ export class World3DEngine {
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('pointermove', this._onPointerMove);
     this.renderer.domElement.removeEventListener('pointerdown', this._onPointerDown);
     this.renderer.domElement.removeEventListener('webglcontextlost', this._onLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this._onRestored);

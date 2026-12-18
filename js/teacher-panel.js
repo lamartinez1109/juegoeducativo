@@ -5,6 +5,8 @@
  * - Pestaña 2: Banco de Consignas (alta, baja, modificación, JSON import/export y restaurar base).
  * - Pestaña 3: Seguridad y Datos Escolares (aviso honesto sobre apps estáticas).
  */
+import { resolveActivityType } from './activities/activity-engine.js';
+import { getActivityTypeMeta } from './activities/activity-types.js';
 import {
   FUNDAMENTAL_CAPACITIES,
   GRADE_CYCLE_MAP,
@@ -90,6 +92,8 @@ let ui = {
   confirmResetBank: false,
   showScriptModal: false,
   editorChallenge: undefined, // undefined = closed, null = new, obj = edit
+  editorType: 'multiple_choice',
+  editorDraft: null,
   editorError: '',
 };
 
@@ -727,6 +731,7 @@ function renderBankHtml(bank) {
               const isNew = addedSet.has(ch.id);
               const isMod = !isNew && Boolean(state.customization.updated[ch.id]);
               const isDel = ui.confirmDeleteId === ch.id;
+              const actMeta = getActivityTypeMeta(resolveActivityType(ch));
               return `
                 <article class="bank-card">
                   <div>
@@ -734,6 +739,7 @@ function renderBankHtml(bank) {
                       <div style="display:flex;flex-wrap:wrap;gap:5px;">
                         <span class="badge badge-dark">${ch.grade}°</span>
                         <span class="badge badge-sky">${escapeHtml(ch.area)}</span>
+                        <span class="badge badge-emerald">${escapeHtml(actMeta.badge)}</span>
                         <span class="badge badge-slate">${escapeHtml(islandNames.get(ch.island) || ch.island)}</span>
                         ${isNew ? `<span class="badge badge-solid-emerald">Nueva</span>` : ''}
                         ${isMod ? `<span class="badge badge-solid-amber">Modificada</span>` : ''}
@@ -743,15 +749,27 @@ function renderBankHtml(bank) {
                     <h3 style="margin-top:8px;font-size:0.94rem;">${escapeHtml(ch.title)}</h3>
                     <p style="margin-top:4px;font-size:0.78rem;color:#334155;line-height:1.42;">${escapeHtml(ch.question)}</p>
                     <div class="bank-card-options">
-                      ${ch.options
-                        .map(
-                          (opt, i) => `
-                        <div class="bank-opt ${i === ch.correctIndex ? 'correct' : ''}">
-                          <span><strong>${String.fromCharCode(65 + i)}.</strong> ${escapeHtml(opt)}</span>
-                          <span>${i === ch.correctIndex ? '✔' : ''}</span>
-                        </div>`
-                        )
-                        .join('')}
+                      ${
+                        ch.type === 'match' && Array.isArray(ch.matchPairs) && ch.matchPairs.length >= 2
+                          ? ch.matchPairs
+                              .map(
+                                (p) => `
+                              <div class="bank-opt correct">
+                                <span><strong>${escapeHtml(p.left)}</strong> → ${escapeHtml(p.right)}</span>
+                                <span>↔</span>
+                              </div>`
+                              )
+                              .join('')
+                          : ch.options
+                              .map(
+                                (opt, i) => `
+                              <div class="bank-opt ${i === ch.correctIndex ? 'correct' : ''}">
+                                <span><strong>${ch.type === 'true_false' ? '' : `${String.fromCharCode(65 + i)}. `}</strong>${escapeHtml(opt)}</span>
+                                <span>${i === ch.correctIndex ? '✔' : ''}</span>
+                              </div>`
+                              )
+                              .join('')
+                      }
                     </div>
                   </div>
                   <div class="bank-card-foot">
@@ -835,24 +853,127 @@ function renderScriptModalHtml() {
 
 function renderEditorModalHtml() {
   const ch = ui.editorChallenge;
+  const draft = ui.editorDraft || {};
   const isNew = ch === null;
-  const grade = Number(ch?.grade ?? (ui.bankGrade === 'all' ? 1 : ui.bankGrade));
+  const grade = Number(draft.grade ?? ch?.grade ?? (ui.bankGrade === 'all' ? 1 : ui.bankGrade));
   const areas = getAreasForGrade(grade);
-  const currentArea = ch?.area && areas.includes(ch.area) ? ch.area : areas[0];
-  const correctIdx = Number(ch?.correctIndex ?? 0);
+  const currentArea =
+    draft.area && areas.includes(draft.area)
+      ? draft.area
+      : ch?.area && areas.includes(ch.area)
+      ? ch.area
+      : areas[0];
+  const currentType = ui.editorType || 'multiple_choice';
+  const correctIdx = Number(draft.correctIndex ?? ch?.correctIndex ?? 0);
+  const opts = draft.options || ch?.options || ['', '', ''];
+  const matchPairs =
+    draft.matchPairs ||
+    (Array.isArray(ch?.matchPairs) && ch.matchPairs.length >= 2
+      ? [
+          ch.matchPairs[0] || { left: '', right: '' },
+          ch.matchPairs[1] || { left: '', right: '' },
+          ch.matchPairs[2] || { left: '', right: '' },
+        ]
+      : [
+          { left: '', right: '' },
+          { left: '', right: '' },
+          { left: '', right: '' },
+        ]);
+
+  const editorTypeChoices = [
+    { id: 'multiple_choice', label: 'Opción múltiple (3 opciones)' },
+    { id: 'complete', label: 'Completar (con espacio ____)' },
+    { id: 'match', label: 'Unir / Relacionar parejas' },
+    { id: 'order', label: 'Ordenar secuencia' },
+    { id: 'true_false', label: 'Verdadero o falso' },
+  ];
+
+  const answersSectionHtml =
+    currentType === 'true_false'
+      ? `
+        <div class="panel-card" style="background:#f8fafc;display:flex;flex-direction:column;gap:8px;">
+          <span class="field-label" style="margin:0;">Respuesta correcta (Verdadero o falso) *</span>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;border:1.5px solid ${correctIdx === 0 ? '#059669' : '#cbd5e1'};background:${correctIdx === 0 ? '#ecfdf5' : '#ffffff'};font-weight:800;font-size:0.86rem;cursor:pointer;">
+              <input type="radio" name="ed-correct" value="0" ${correctIdx === 0 ? 'checked' : ''} />
+              Verdadero
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;border:1.5px solid ${correctIdx === 1 ? '#059669' : '#cbd5e1'};background:${correctIdx === 1 ? '#ecfdf5' : '#ffffff'};font-weight:800;font-size:0.86rem;cursor:pointer;">
+              <input type="radio" name="ed-correct" value="1" ${correctIdx === 1 ? 'checked' : ''} />
+              Falso
+            </label>
+          </div>
+        </div>`
+      : currentType === 'match'
+      ? `
+        <div class="panel-card" style="background:#f8fafc;display:flex;flex-direction:column;gap:8px;">
+          <span class="field-label" style="margin:0;">Parejas para unir (completá al menos 2; la 3ª es opcional) *</span>
+          ${[0, 1, 2]
+            .map(
+              (i) => `
+            <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;">
+              <input type="text" class="field-input" id="ed-pair-left-${i}" placeholder="Concepto ${i + 1} (ej: Cóndor)" value="${escapeHtml(matchPairs[i]?.left || '')}" ${i < 2 ? 'required' : ''} />
+              <span style="font-weight:800;color:#64748b;">↔</span>
+              <input type="text" class="field-input" id="ed-pair-right-${i}" placeholder="Pareja ${i + 1} (ej: Cordillera)" value="${escapeHtml(matchPairs[i]?.right || '')}" ${i < 2 ? 'required' : ''} />
+            </div>`
+            )
+            .join('')}
+        </div>`
+      : `
+        <div class="panel-card" style="background:#f8fafc;display:flex;flex-direction:column;gap:8px;">
+          <span class="field-label" style="margin:0;">
+            ${
+              currentType === 'complete'
+                ? 'Opciones para completar el espacio _____ * (marcá la correcta)'
+                : currentType === 'order'
+                ? 'Elementos de la secuencia * (marcá cuál va en el Puesto 1)'
+                : 'Opciones de respuesta * (elegí la correcta)'
+            }
+          </span>
+          ${[0, 1, 2]
+            .map(
+              (i) => `
+            <div style="display:flex;gap:8px;align-items:center;">
+              <label style="display:inline-flex;align-items:center;gap:5px;min-width:110px;font-size:0.78rem;font-weight:800;cursor:pointer;">
+                <input type="radio" name="ed-correct" value="${i}" ${correctIdx === i ? 'checked' : ''} />
+                Opción ${String.fromCharCode(65 + i)}
+              </label>
+              <input type="text" class="field-input" id="ed-opt-${i}" value="${escapeHtml(opts[i] || '')}" required />
+            </div>`
+            )
+            .join('')}
+        </div>`;
 
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true">
       <div class="modal-card modal-card-wide">
         <div class="modal-header">
           <div>
-            <h2 class="challenge-title">${isNew ? 'Agregar Nueva Consigna' : `Modificar Consigna`}</h2>
+            <h2 class="challenge-title">${isNew ? 'Agregar Nueva Consigna' : 'Modificar Consigna'}</h2>
             <p class="challenge-sub">Los cambios se guardan localmente y se aplican de inmediato en los portales 3D y mazos.</p>
           </div>
           <button type="button" class="modal-close" id="ed-close">×</button>
         </div>
         <form class="modal-body" id="ed-form">
           ${ui.editorError ? `<div class="feedback-banner" style="background:#fff1f2;color:#881337;border:1px solid #fecdd3;">${escapeHtml(ui.editorError)}</div>` : ''}
+
+          <div class="editor-grid-2">
+            <div>
+              <label class="field-label" for="ed-type">Tipo de actividad *</label>
+              <select id="ed-type" class="field-select">
+                ${editorTypeChoices
+                  .map(
+                    (t) =>
+                      `<option value="${t.id}" ${currentType === t.id ? 'selected' : ''}>${escapeHtml(t.label)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="ed-sparks">Chispas de recompensa</label>
+              <input id="ed-sparks" type="number" min="5" max="100" class="field-input" value="${Number(draft.sparksReward ?? ch?.sparksReward ?? 20)}" />
+            </div>
+          </div>
 
           <div class="editor-grid-3">
             <div>
@@ -882,19 +1003,19 @@ function renderEditorModalHtml() {
               <select id="ed-island" class="field-select">
                 ${ISLANDS.map(
                   (isl) =>
-                    `<option value="${isl.id}" ${(ch?.island || 'oasis_esmeralda') === isl.id ? 'selected' : ''}>${escapeHtml(isl.name)}</option>`
+                    `<option value="${isl.id}" ${(draft.island || ch?.island || 'oasis_esmeralda') === isl.id ? 'selected' : ''}>${escapeHtml(isl.name)}</option>`
                 ).join('')}
               </select>
             </div>
           </div>
 
-          <div class="editor-grid-3">
+          <div class="editor-grid-2">
             <div>
               <label class="field-label" for="ed-cap">Capacidad Fundamental</label>
               <select id="ed-cap" class="field-select">
                 ${FUNDAMENTAL_CAPACITIES.map(
                   (cap) =>
-                    `<option value="${escapeHtml(cap)}" ${(ch?.capacity || 'Resolución de Problemas') === cap ? 'selected' : ''}>${escapeHtml(cap)}</option>`
+                    `<option value="${escapeHtml(cap)}" ${(draft.capacity || ch?.capacity || 'Resolución de Problemas') === cap ? 'selected' : ''}>${escapeHtml(cap)}</option>`
                 ).join('')}
               </select>
             </div>
@@ -903,60 +1024,44 @@ function renderEditorModalHtml() {
               <select id="ed-axis" class="field-select">
                 ${TRANSVERSAL_AXES.map(
                   (ax) =>
-                    `<option value="${escapeHtml(ax)}" ${(ch?.axis || 'Cultura del Agua') === ax ? 'selected' : ''}>${escapeHtml(ax)}</option>`
+                    `<option value="${escapeHtml(ax)}" ${(draft.axis || ch?.axis || 'Cultura del Agua') === ax ? 'selected' : ''}>${escapeHtml(ax)}</option>`
                 ).join('')}
               </select>
-            </div>
-            <div>
-              <label class="field-label" for="ed-sparks">Chispas</label>
-              <input id="ed-sparks" type="number" min="5" max="100" class="field-input" value="${Number(ch?.sparksReward ?? 20)}" />
             </div>
           </div>
 
           <div class="editor-grid-2">
             <div>
               <label class="field-label" for="ed-title">Título *</label>
-              <input id="ed-title" type="text" class="field-input" value="${escapeHtml(ch?.title || '')}" required />
+              <input id="ed-title" type="text" class="field-input" value="${escapeHtml(draft.title ?? ch?.title ?? '')}" required />
             </div>
             <div>
               <label class="field-label" for="ed-subarea">Subtema / Contenido</label>
-              <input id="ed-subarea" type="text" class="field-input" value="${escapeHtml(ch?.subArea || '')}" />
+              <input id="ed-subarea" type="text" class="field-input" value="${escapeHtml(draft.subArea ?? ch?.subArea ?? '')}" />
             </div>
           </div>
 
           <div>
             <label class="field-label" for="ed-story">Contexto narrativo</label>
-            <textarea id="ed-story" class="field-textarea">${escapeHtml(ch?.storyContext || '')}</textarea>
+            <textarea id="ed-story" class="field-textarea">${escapeHtml(draft.storyContext ?? ch?.storyContext ?? '')}</textarea>
           </div>
           <div>
-            <label class="field-label" for="ed-question">Pregunta / Consigna *</label>
-            <textarea id="ed-question" class="field-textarea" required>${escapeHtml(ch?.question || '')}</textarea>
+            <label class="field-label" for="ed-question">
+              ${currentType === 'complete' ? 'Pregunta / Frase con espacio _____ *' : currentType === 'true_false' ? 'Afirmación (para evaluar como Verdadera o Falsa) *' : 'Pregunta / Consigna *'}
+            </label>
+            <textarea id="ed-question" class="field-textarea" required>${escapeHtml(draft.question ?? ch?.question ?? '')}</textarea>
           </div>
 
-          <div class="panel-card" style="background:#f8fafc;display:flex;flex-direction:column;gap:8px;">
-            <span class="field-label" style="margin:0;">Opciones de respuesta * (elegí la correcta)</span>
-            ${[0, 1, 2]
-              .map(
-                (i) => `
-              <div style="display:flex;gap:8px;align-items:center;">
-                <label style="display:inline-flex;align-items:center;gap:5px;min-width:110px;font-size:0.78rem;font-weight:800;cursor:pointer;">
-                  <input type="radio" name="ed-correct" value="${i}" ${correctIdx === i ? 'checked' : ''} />
-                  Opción ${String.fromCharCode(65 + i)}
-                </label>
-                <input type="text" class="field-input" id="ed-opt-${i}" value="${escapeHtml(ch?.options?.[i] || '')}" required />
-              </div>`
-              )
-              .join('')}
-          </div>
+          ${answersSectionHtml}
 
           <div class="editor-grid-2">
             <div>
               <label class="field-label" for="ed-hint">Pista formativa ("Ventana para aprender")</label>
-              <textarea id="ed-hint" class="field-textarea">${escapeHtml(ch?.learningWindowHint || '')}</textarea>
+              <textarea id="ed-hint" class="field-textarea">${escapeHtml(draft.learningWindowHint ?? ch?.learningWindowHint ?? '')}</textarea>
             </div>
             <div>
               <label class="field-label" for="ed-celebration">Mensaje de celebración</label>
-              <textarea id="ed-celebration" class="field-textarea">${escapeHtml(ch?.celebrationNote || '')}</textarea>
+              <textarea id="ed-celebration" class="field-textarea">${escapeHtml(draft.celebrationNote ?? ch?.celebrationNote ?? '')}</textarea>
             </div>
           </div>
 
@@ -979,6 +1084,8 @@ function bindTeacherEvents(container, onBack, filteredEvents) {
     ui.showPinText = false;
     ui.showScriptModal = false;
     ui.editorChallenge = undefined;
+    ui.editorType = 'multiple_choice';
+    ui.editorDraft = null;
     ui.editorError = '';
   };
 
@@ -1134,14 +1241,22 @@ function bindTeacherEvents(container, onBack, filteredEvents) {
   container.querySelector('#bk-add')?.addEventListener('click', () => {
     ui.editorError = '';
     ui.editorChallenge = null;
+    ui.editorType = 'multiple_choice';
+    ui.editorDraft = null;
     rerender();
   });
 
   container.querySelectorAll('[data-edit-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-edit-id');
+      const target = getActiveBank().find((c) => c.id === id) || null;
       ui.editorError = '';
-      ui.editorChallenge = getActiveBank().find((c) => c.id === id) || null;
+      ui.editorChallenge = target;
+      const resolvedType = target?.type || (target ? resolveActivityType(target) : 'multiple_choice');
+      ui.editorType = ['multiple_choice', 'complete', 'match', 'order', 'true_false'].includes(resolvedType)
+        ? resolvedType
+        : 'multiple_choice';
+      ui.editorDraft = null;
       rerender();
     });
   });
@@ -1230,12 +1345,56 @@ function bindTeacherEvents(container, onBack, filteredEvents) {
   });
 
   // Editor modal events
+  const captureEditorDraft = () => ({
+    grade: Number(container.querySelector('#ed-grade')?.value || 1),
+    area: container.querySelector('#ed-area')?.value,
+    island: container.querySelector('#ed-island')?.value,
+    capacity: container.querySelector('#ed-cap')?.value,
+    axis: container.querySelector('#ed-axis')?.value,
+    sparksReward: Number(container.querySelector('#ed-sparks')?.value || 20),
+    title: container.querySelector('#ed-title')?.value || '',
+    subArea: container.querySelector('#ed-subarea')?.value || '',
+    storyContext: container.querySelector('#ed-story')?.value || '',
+    question: container.querySelector('#ed-question')?.value || '',
+    learningWindowHint: container.querySelector('#ed-hint')?.value || '',
+    celebrationNote: container.querySelector('#ed-celebration')?.value || '',
+    correctIndex: Number(container.querySelector('input[name="ed-correct"]:checked')?.value || 0),
+    options: [
+      container.querySelector('#ed-opt-0')?.value || '',
+      container.querySelector('#ed-opt-1')?.value || '',
+      container.querySelector('#ed-opt-2')?.value || '',
+    ],
+    matchPairs: [0, 1, 2].map((i) => ({
+      left: container.querySelector(`#ed-pair-left-${i}`)?.value || '',
+      right: container.querySelector(`#ed-pair-right-${i}`)?.value || '',
+    })),
+  });
+
   container.querySelector('#ed-close')?.addEventListener('click', () => {
     ui.editorChallenge = undefined;
+    ui.editorDraft = null;
     rerender();
   });
   container.querySelector('#ed-cancel')?.addEventListener('click', () => {
     ui.editorChallenge = undefined;
+    ui.editorDraft = null;
+    rerender();
+  });
+  container.querySelector('#ed-type')?.addEventListener('change', (e) => {
+    const prevDraft = captureEditorDraft();
+    ui.editorDraft = {
+      ...prevDraft,
+      options:
+        ui.editorType !== 'true_false' && prevDraft.options.some(Boolean)
+          ? prevDraft.options
+          : ui.editorDraft?.options || ui.editorChallenge?.options || ['', '', ''],
+      matchPairs:
+        ui.editorType === 'match'
+          ? prevDraft.matchPairs
+          : ui.editorDraft?.matchPairs || ui.editorChallenge?.matchPairs || null,
+    };
+    ui.editorType = e.target.value;
+    ui.editorError = '';
     rerender();
   });
   container.querySelector('#ed-grade')?.addEventListener('change', (e) => {
@@ -1252,23 +1411,62 @@ function bindTeacherEvents(container, onBack, filteredEvents) {
   container.querySelector('#ed-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const isNew = ui.editorChallenge === null;
+    const type = container.querySelector('#ed-type')?.value || 'multiple_choice';
     const grade = Number(container.querySelector('#ed-grade').value);
     const title = container.querySelector('#ed-title').value.trim();
     const question = container.querySelector('#ed-question').value.trim();
-    const opt0 = container.querySelector('#ed-opt-0').value.trim();
-    const opt1 = container.querySelector('#ed-opt-1').value.trim();
-    const opt2 = container.querySelector('#ed-opt-2').value.trim();
-    if (!title || !question || !opt0 || !opt1 || !opt2) {
-      ui.editorError = 'Completá el título, la consigna y las 3 opciones.';
+
+    if (!title || !question) {
+      ui.editorDraft = captureEditorDraft();
+      ui.editorError = 'Completá el título y la consigna.';
       rerender();
       return;
     }
 
-    const correctRadio = container.querySelector('input[name="ed-correct"]:checked');
+    let options = [];
+    let correctIndex = 0;
+    let matchPairs = undefined;
+
+    if (type === 'true_false') {
+      options = ['Verdadero', 'Falso'];
+      const correctRadio = container.querySelector('input[name="ed-correct"]:checked');
+      correctIndex = Number(correctRadio?.value) === 1 ? 1 : 0;
+    } else if (type === 'match') {
+      const pairs = [0, 1, 2]
+        .map((i) => ({
+          left: container.querySelector(`#ed-pair-left-${i}`)?.value.trim() || '',
+          right: container.querySelector(`#ed-pair-right-${i}`)?.value.trim() || '',
+        }))
+        .filter((p) => p.left && p.right);
+      if (pairs.length < 2) {
+        ui.editorDraft = captureEditorDraft();
+        ui.editorError = 'Completá al menos 2 parejas (concepto ↔ respuesta).';
+        rerender();
+        return;
+      }
+      matchPairs = pairs;
+      options = pairs.map((p) => p.right);
+      correctIndex = 0;
+    } else {
+      const opt0 = container.querySelector('#ed-opt-0')?.value.trim() || '';
+      const opt1 = container.querySelector('#ed-opt-1')?.value.trim() || '';
+      const opt2 = container.querySelector('#ed-opt-2')?.value.trim() || '';
+      if (!opt0 || !opt1 || !opt2) {
+        ui.editorDraft = captureEditorDraft();
+        ui.editorError = 'Completá las 3 opciones de respuesta.';
+        rerender();
+        return;
+      }
+      options = [opt0, opt1, opt2];
+      const correctRadio = container.querySelector('input[name="ed-correct"]:checked');
+      correctIndex = Number(correctRadio?.value || 0);
+    }
+
     const saved = {
       id:
         ui.editorChallenge?.id ||
         `custom_g${grade}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type,
       grade,
       cycle: GRADE_CYCLE_MAP[grade].cycle,
       island: container.querySelector('#ed-island').value,
@@ -1281,8 +1479,9 @@ function bindTeacherEvents(container, onBack, filteredEvents) {
         container.querySelector('#ed-story').value.trim() ||
         'Desafío preparado por tu docente para seguir aprendiendo en Mendoza.',
       question,
-      options: [opt0, opt1, opt2],
-      correctIndex: Number(correctRadio?.value || 0),
+      options,
+      correctIndex,
+      ...(matchPairs ? { matchPairs } : {}),
       learningWindowHint:
         container.querySelector('#ed-hint').value.trim() ||
         'Ventana para aprender: Volvé a leer la consigna con calma junto a tu equipo.',
@@ -1296,8 +1495,10 @@ function bindTeacherEvents(container, onBack, filteredEvents) {
 
     saveChallengeCustomization(saved, isNew);
     ui.editorChallenge = undefined;
+    ui.editorDraft = null;
+    ui.editorType = 'multiple_choice';
     ui.bankFeedback = isNew
-      ? `Se agregó la nueva consigna "${saved.title}".`
+      ? `Se agregó la nueva consigna "${saved.title}" (${getActivityTypeMeta(type).badge}).`
       : `Se actualizaron los cambios de "${saved.title}".`;
     rerender();
   });

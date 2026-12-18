@@ -4,10 +4,12 @@
 
 .game-screen {
   position: relative;
+  z-index: 10;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: #bae6fd;
+  background: transparent;
+  pointer-events: none;
 }
 
 .game-viewport {
@@ -35,6 +37,7 @@
   border: 1.5px solid var(--c-slate-200);
   background: rgba(255, 255, 255, 0.96);
   box-shadow: var(--shadow-sm);
+  pointer-events: auto;
 }
 
 .hud-player-meta {
@@ -78,6 +81,7 @@
   border: 1.5px solid var(--c-slate-200);
   background: rgba(255, 255, 255, 0.96);
   box-shadow: var(--shadow-md);
+  pointer-events: auto;
 }
 
 @media (max-width: 640px) {
@@ -162,6 +166,7 @@
   background: rgba(255, 251, 235, 0.96);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
+  pointer-events: auto;
   text-align: left;
   transition: transform 140ms ease;
 }
@@ -325,6 +330,7 @@
   justify-content: center;
   background: var(--c-sky-100);
   padding: 24px;
+  pointer-events: auto;
 }
 
 .context-lost-card {
