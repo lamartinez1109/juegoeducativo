@@ -67,7 +67,14 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify({ ok: true, inserted: inserted })).setMimeType(ContentService.MimeType.JSON);
 }`;
 
+const TEACHER_ACCESS_SHA256 =
+  'f0b3f852ee122e8caefc31575de1c86b8b1f088be9d3749d7f0b41424b8bb4ca';
+
 let ui = {
+  unlocked: false,
+  pinInput: '',
+  pinError: '',
+  showPinText: false,
   tab: 'tracking', // 'tracking' | 'bank' | 'security'
   gradeFilter: 'all',
   searchQuery: '',
@@ -86,7 +93,120 @@ let ui = {
   editorError: '',
 };
 
+async function sha256Hex(text) {
+  if (!window.crypto || !window.crypto.subtle) {
+    return null;
+  }
+  const bytes = new TextEncoder().encode(text);
+  const hashBuffer = await window.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function renderTeacherGate(container, onBack) {
+  container.innerHTML = `
+    <div class="teacher-screen" style="display:flex;align-items:center;justify-content:center;padding:24px;">
+      <div class="modal-card modal-card-sm" style="animation:none;">
+        <div class="modal-header">
+          <div>
+            <span class="badge badge-sky">Acceso Docente</span>
+            <h1 class="challenge-title" style="margin-top:6px;">🔒 Panel Docente Protegido</h1>
+            <p class="challenge-sub">Ingresá la clave de acceso para consultar reportes y editar consignas.</p>
+          </div>
+          <button type="button" class="modal-close" id="tg-back-x" aria-label="Volver al juego">×</button>
+        </div>
+        <form class="modal-body" id="tg-form">
+          <div>
+            <label class="field-label" for="tg-pin-input">Clave / PIN docente</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input
+                id="tg-pin-input"
+                type="${ui.showPinText ? 'text' : 'password'}"
+                class="field-input"
+                value="${escapeHtml(ui.pinInput)}"
+                placeholder="Ingresá la clave docente..."
+                autocomplete="off"
+                autofocus
+              />
+              <button type="button" class="btn btn-soft btn-sm" id="tg-toggle-vis" style="min-height:44px;white-space:nowrap;">
+                ${ui.showPinText ? 'Ocultar' : 'Ver'}
+              </button>
+            </div>
+          </div>
+
+          ${
+            ui.pinError
+              ? `<div class="feedback-banner" style="margin-top:0;background:#fff1f2;color:#881337;border:1px solid #fecdd3;">${escapeHtml(ui.pinError)}</div>`
+              : ''
+          }
+
+          <div class="tip-box" style="margin-top:2px;">
+            <strong>Nota de privacidad escolar</strong>
+            Este bloqueo evita que los estudiantes entren por error desde la Chromebook. Como el sitio es estático, para proteger datos reales de menores se recomienda controlar permisos también desde Google Drive / Apps Script.
+          </div>
+
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px;">
+            <button type="button" class="btn btn-outline" id="tg-back">← Volver al Juego</button>
+            <button type="submit" class="btn btn-primary">Ingresar al Panel</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+
+  const goBack = () => {
+    ui.pinInput = '';
+    ui.pinError = '';
+    ui.showPinText = false;
+    onBack();
+  };
+
+  container.querySelector('#tg-back')?.addEventListener('click', goBack);
+  container.querySelector('#tg-back-x')?.addEventListener('click', goBack);
+  container.querySelector('#tg-toggle-vis')?.addEventListener('click', () => {
+    const inp = container.querySelector('#tg-pin-input');
+    ui.pinInput = inp ? inp.value : ui.pinInput;
+    ui.showPinText = !ui.showPinText;
+    renderTeacherGate(container, onBack);
+  });
+
+  container.querySelector('#tg-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = container.querySelector('#tg-pin-input');
+    const normalized = String(inp ? inp.value : '').trim().toLowerCase();
+    ui.pinInput = '';
+
+    if (!normalized) {
+      ui.pinError = 'Ingresá la clave docente para continuar.';
+      renderTeacherGate(container, onBack);
+      return;
+    }
+
+    const digest = await sha256Hex(normalized);
+    if (!digest) {
+      ui.pinError = 'Tu navegador no permite validar la clave de forma segura en este contexto (usá HTTPS o localhost).';
+      renderTeacherGate(container, onBack);
+      return;
+    }
+
+    if (digest === TEACHER_ACCESS_SHA256) {
+      ui.unlocked = true;
+      ui.pinError = '';
+      ui.showPinText = false;
+      renderTeacherPanel(container, onBack);
+    } else {
+      ui.pinError = 'Clave incorrecta. Intentá nuevamente.';
+      renderTeacherGate(container, onBack);
+    }
+  });
+}
+
 export function renderTeacherPanel(container, onBack) {
+  if (!ui.unlocked) {
+    renderTeacherGate(container, onBack);
+    return;
+  }
+
   const bank = getActiveBank();
   const events = state.events;
   const filteredEvents = events
@@ -117,6 +237,9 @@ export function renderTeacherPanel(container, onBack) {
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-soft btn-sm" id="tp-lock" title="Bloquear panel antes de dejar la Chromebook">
+              🔒 Bloquear panel
+            </button>
             <button type="button" class="btn btn-outline btn-sm" id="tp-export-csv" ${filteredEvents.length === 0 ? 'disabled' : ''}>
               ⬇ Exportar CSV
             </button>
@@ -574,7 +697,7 @@ function renderSecurityHtml() {
     <section class="panel-card panel-card-amber">
       <h2 style="font-size:1.1rem;color:#78350f;">Aviso importante sobre sitios estáticos y datos escolares</h2>
       <ul class="security-list">
-        <li><strong>Sin claves secretas ni PINs falsos en el navegador:</strong> al publicarse en GitHub Pages, cualquier código JavaScript puede inspeccionarse. Por eso esta aplicación no almacena contraseñas privadas ni confía en un PIN en frontend para proteger datos reales.</li>
+        <li><strong>Alcance de la clave docente:</strong> el panel solicita una clave de acceso (validada mediante hash SHA-256 en el navegador) y se bloquea automáticamente al volver al juego. Esto impide el acceso accidental de los estudiantes, pero en un sitio estático (GitHub Pages) no reemplaza una autenticación real del lado servidor.</li>
         <li><strong>Minimización de datos:</strong> usá nombres de pila, apodos o iniciales durante las pruebas y prácticas escolares (ej. <em>“Sofía M.”</em> o <em>“Guardián 1”</em>).</li>
         <li><strong>Para uso real institucional:</strong> controlá los permisos desde Google Drive / Apps Script o implementá autenticación en un backend institucional con control de acceso del lado servidor.</li>
         <li><strong>Prevención de duplicados:</strong> cada intento registrado genera un <code>ID_Registro</code> único, evitando duplicaciones al re-sincronizar con Google Sheets o fusionar respaldos.</li>
@@ -758,7 +881,24 @@ function renderEditorModalHtml() {
 function bindTeacherEvents(container, onBack, filteredEvents) {
   const rerender = () => renderTeacherPanel(container, onBack);
 
-  container.querySelector('#tp-back')?.addEventListener('click', onBack);
+  const lockPanel = () => {
+    ui.unlocked = false;
+    ui.pinInput = '';
+    ui.pinError = '';
+    ui.showPinText = false;
+    ui.showScriptModal = false;
+    ui.editorChallenge = undefined;
+    ui.editorError = '';
+  };
+
+  container.querySelector('#tp-back')?.addEventListener('click', () => {
+    lockPanel();
+    onBack();
+  });
+  container.querySelector('#tp-lock')?.addEventListener('click', () => {
+    lockPanel();
+    renderTeacherGate(container, onBack);
+  });
   container.querySelector('#tp-open-script')?.addEventListener('click', () => {
     ui.showScriptModal = true;
     rerender();
