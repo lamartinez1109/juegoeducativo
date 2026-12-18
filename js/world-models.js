@@ -143,7 +143,9 @@ function createGuardianAvatar(tunicColor, capeColor, hatTrimColor, shadowTexture
     leftArm,
     rightArm,
     cape,
+    capeMat,
     wandStar,
+    wandStarMat: wandStar.material,
     headGroup,
     auraRing
   };
@@ -638,14 +640,335 @@ function createAmbientWorldDecor(scene) {
   scene.add(mtnGroup);
   return clouds;
 }
+function createReactiveFountain(accentHex = 0x0ea5e9) {
+  const g = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, metalness: 0.05 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65, metalness: 0.2 });
+
+  const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.34, 16), stoneMat);
+  basinOuter.position.y = 0.17;
+  basinOuter.castShadow = true;
+  basinOuter.receiveShadow = true;
+  const basinRim = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.08, 8, 20), trimMat);
+  basinRim.rotation.x = Math.PI / 2;
+  basinRim.position.y = 0.34;
+  g.add(basinOuter, basinRim);
+
+  const basinWaterMat = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    emissive: accentHex,
+    emissiveIntensity: 0.12,
+    roughness: 0.18,
+    metalness: 0.25,
+    transparent: true,
+    opacity: 0.38,
+  });
+  const basinWater = new THREE.Mesh(new THREE.CircleGeometry(1.04, 18), basinWaterMat);
+  basinWater.rotation.x = -Math.PI / 2;
+  basinWater.position.y = 0.31;
+  g.add(basinWater);
+
+  const spoutBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.65, 10), trimMat);
+  spoutBase.position.y = 0.45;
+  spoutBase.castShadow = true;
+  g.add(spoutBase);
+
+  const waterJetMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    emissive: accentHex,
+    emissiveIntensity: 0.55,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.86,
+  });
+  const waterCol = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.24, 1.25, 10), waterJetMat);
+  waterCol.position.y = 1.05;
+  waterCol.scale.set(0.01, 0.01, 0.01);
+  g.add(waterCol);
+
+  const ripple = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.44, 20),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+  );
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = 0.33;
+  g.add(ripple);
+
+  const droplets = [];
+  const dropGeo = new THREE.SphereGeometry(0.065, 6, 6);
+  const dropMat = new THREE.MeshStandardMaterial({
+    color: 0xbae6fd,
+    emissive: accentHex,
+    emissiveIntensity: 0.6,
+    roughness: 0.15,
+  });
+  for (let i = 0; i < 6; i++) {
+    const d = new THREE.Mesh(dropGeo, dropMat);
+    d.visible = false;
+    g.add(d);
+    droplets.push(d);
+  }
+
+  g.userData = { basinWaterMat, waterCol, ripple, droplets };
+  return g;
+}
+
+function createPathLantern() {
+  const g = new THREE.Group();
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.65 });
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.14, 8), ironMat);
+  base.position.y = 0.07;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.05, 8), postMat);
+  post.position.y = 0.56;
+  post.castShadow = true;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.14, 6), ironMat);
+  cap.position.y = 1.24;
+
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    emissive: 0x0f172a,
+    emissiveIntensity: 0.0,
+    roughness: 0.25,
+    metalness: 0.1,
+  });
+  const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), bulbMat);
+  bulb.position.y = 1.09;
+
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xfde68a,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+  });
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), haloMat);
+  halo.position.y = 1.09;
+
+  g.add(base, post, bulb, cap, halo);
+  g.userData = { bulbMat, haloMat, bulb };
+  return g;
+}
+
+function createSanctuaryBeacon(accentHex = 0xf59e0b) {
+  const g = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75, metalness: 0.12 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.55 });
+
+  const step1 = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.22, 0.22, 8), baseMat);
+  step1.position.y = 0.11;
+  step1.receiveShadow = true;
+  const step2 = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.85, 0.22, 8), trimMat);
+  step2.position.y = 0.33;
+
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    emissive: accentHex,
+    emissiveIntensity: 0.05,
+    roughness: 0.18,
+    metalness: 0.45,
+  });
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), coreMat);
+  crystal.scale.set(0.85, 1.55, 0.85);
+  crystal.position.y = 1.25;
+
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0xfde047,
+    emissive: accentHex,
+    emissiveIntensity: 0.1,
+    roughness: 0.25,
+    metalness: 0.7,
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.055, 8, 28), ringMat);
+  ring.position.y = 1.25;
+  ring.rotation.x = Math.PI / 2.2;
+
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: accentHex,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 6.2, 12, 1, true), beamMat);
+  beam.position.y = 3.5;
+
+  g.add(step1, step2, crystal, ring, beam);
+  g.userData = { crystal, ring, ringMat, coreMat, beamMat };
+  return g;
+}
+
+function createGrandSkyCrown() {
+  const g = new THREE.Group();
+  g.position.set(21, 9.8, 19.5);
+
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0xfde047,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.85,
+    roughness: 0.2,
+    metalness: 0.75,
+    transparent: true,
+    opacity: 0.9,
+  });
+  const mainRing = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.18, 10, 48), ringMat);
+  mainRing.rotation.x = Math.PI / 2;
+  g.add(mainRing);
+
+  const colors = [0x10b981, 0x0ea5e9, 0xf59e0b, 0x22d3ee];
+  const sats = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const sat = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.55, 0),
+      new THREE.MeshStandardMaterial({
+        color: colors[i],
+        emissive: colors[i],
+        emissiveIntensity: 0.85,
+        roughness: 0.15,
+        metalness: 0.55,
+      })
+    );
+    sat.position.set(Math.cos(a) * 6.8, 0, Math.sin(a) * 6.8);
+    g.add(sat);
+    sats.push(sat);
+  }
+  g.visible = false;
+  g.userData = { mainRing, sats };
+  return g;
+}
+
+function createSecretChest(accentHex = 0xf59e0b) {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72, metalness: 0.1 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.28, roughness: 0.28, metalness: 0.65 });
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.48, 0.64), woodMat);
+  base.position.y = 0.24;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.1, 0.68), trimMat);
+  band.position.y = 0.42;
+  g.add(base, band);
+
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.48, -0.32);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.92, 10, 1, false, 0, Math.PI), woodMat);
+  lid.rotation.z = Math.PI / 2;
+  lid.position.set(0, 0, 0.32);
+  lid.castShadow = true;
+  const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.12), trimMat);
+  clasp.position.set(0, 0.04, 0.62);
+  lidPivot.add(lid, clasp);
+  g.add(lidPivot);
+
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: accentHex,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.76, 20), glowMat);
+  glowRing.rotation.x = -Math.PI / 2;
+  glowRing.position.y = 0.03;
+  g.add(glowRing);
+
+  g.userData = { lidPivot, glowRing, glowMat, trimMat };
+  return g;
+}
+
+function createOasisHeart() {
+  const g = new THREE.Group();
+  g.position.set(21, 5.2, 19.5);
+
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0x34d399,
+    emissive: 0x10b981,
+    emissiveIntensity: 0.25,
+    roughness: 0.18,
+    metalness: 0.45,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), coreMat);
+  core.scale.set(0.9, 1.35, 0.9);
+  g.add(core);
+
+  const colors = [0x10b981, 0x0ea5e9, 0xf59e0b, 0x22d3ee];
+  const shards = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      emissive: colors[i],
+      emissiveIntensity: 0.08,
+      roughness: 0.2,
+      metalness: 0.55,
+    });
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), mat);
+    shard.position.set(Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9);
+    g.add(shard);
+    shards.push({ mesh: shard, mat, hex: colors[i] });
+  }
+
+  g.userData = { core, coreMat, shards };
+  return g;
+}
+
+function createCompanionPet(colorHex = 0x38bdf8) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: colorHex,
+    emissive: colorHex,
+    emissiveIntensity: 0.65,
+    roughness: 0.2,
+    metalness: 0.35,
+  });
+  const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), bodyMat);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28, 0.025, 6, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  g.add(body, ring);
+  g.visible = false;
+  g.userData = { bodyMat };
+  return g;
+}
+
+function createMissionArrow() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 4), mat);
+  cone.rotation.x = Math.PI / 2;
+  cone.position.z = 1.15;
+  g.add(cone);
+  g.position.y = 0.14;
+  return g;
+}
+
 export {
   createAmbientWorldDecor,
   createBridgeGroup,
+  createCompanionPet,
   createElementOrb,
   createFloatingIslandGroup,
+  createGrandSkyCrown,
   createGuardianAvatar,
   createMendozaTree,
+  createMissionArrow,
   createNpcMentor,
+  createOasisHeart,
+  createPathLantern,
   createPortalArch,
+  createReactiveFountain,
+  createSanctuaryBeacon,
+  createSecretChest,
   createSparkStar
 };

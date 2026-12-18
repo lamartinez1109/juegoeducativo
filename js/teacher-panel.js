@@ -483,6 +483,96 @@ function renderTrackingHtml(allEvents, filteredEvents, pendingSync, bank) {
       }
     </section>
 
+    <section class="two-col-grid">
+      <div class="panel-card">
+        <h2 style="font-size:1rem;">Oportunidades de Acompañamiento (Dificultades frecuentes)</h2>
+        <p style="font-size:0.74rem;color:#64748b;margin:4px 0 10px;">
+          Consignas donde más se solicitaron pistas o intentos. La cantidad de intentos no se interpreta como calificación automática.
+        </p>
+        ${(() => {
+          const byCh = new Map();
+          for (const ev of filteredEvents) {
+            const key = `${ev.grade}__${ev.challengeId}`;
+            const cur = byCh.get(key) || {
+              title: ev.challengeTitle,
+              area: ev.area,
+              grade: ev.grade,
+              count: 0,
+              hints: 0,
+              attempts: 0,
+            };
+            cur.count += 1;
+            cur.hints += Number(ev.hintsUsed || 0);
+            cur.attempts += Number(ev.attempts || 1);
+            byCh.set(key, cur);
+          }
+          const top = Array.from(byCh.values())
+            .filter((x) => x.hints > 0 || x.attempts > x.count)
+            .sort((a, b) => b.hints * 2 + b.attempts - (a.hints * 2 + a.attempts))
+            .slice(0, 6);
+          if (top.length === 0) {
+            return `<div class="empty-box" style="padding:14px;">Sin consignas con pedidos frecuentes de pistas en este filtro.</div>`;
+          }
+          return `<div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Consigna</th><th>Área</th><th>Pistas</th><th>Intentos</th></tr></thead>
+              <tbody>
+                ${top
+                  .map(
+                    (it) => `<tr>
+                      <td><strong>${escapeHtml(it.title)}</strong> <span style="font-size:0.7rem;color:#64748b;">(${it.grade}°)</span></td>
+                      <td>${escapeHtml(it.area)}</td>
+                      <td class="mono-num" style="color:#b45309;font-weight:700;">${it.hints}</td>
+                      <td class="mono-num">${it.attempts}</td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>`;
+        })()}
+      </div>
+
+      <div class="panel-card">
+        <h2 style="font-size:1rem;">Evolución por Sesiones (Historial)</h2>
+        <p style="font-size:0.74rem;color:#64748b;margin:4px 0 10px;">
+          Comparativa de desafíos completados, formatos utilizados y trabajo cooperativo por fecha.
+        </p>
+        ${(() => {
+          const byDay = new Map();
+          for (const ev of filteredEvents) {
+            const d = new Date(ev.timestamp).toLocaleDateString('es-AR');
+            const cur = byDay.get(d) || { date: d, done: 0, coop: 0, types: new Set() };
+            if (ev.completed) cur.done += 1;
+            if (ev.coopMode) cur.coop += 1;
+            if (ev.activityType) cur.types.add(ev.activityType);
+            byDay.set(d, cur);
+          }
+          const rows = Array.from(byDay.values()).slice(0, 8);
+          if (rows.length === 0) {
+            return `<div class="empty-box" style="padding:14px;">Aún no hay sesiones registradas en este filtro.</div>`;
+          }
+          return `<div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Fecha</th><th>Desafíos</th><th>Modo 2P</th><th>Formatos</th></tr></thead>
+              <tbody>
+                ${rows
+                  .map(
+                    (r) => `<tr>
+                      <td class="mono-num"><strong>${escapeHtml(r.date)}</strong></td>
+                      <td class="mono-num" style="color:#047857;font-weight:800;">${r.done}</td>
+                      <td class="mono-num">${r.coop}</td>
+                      <td style="font-size:0.72rem;color:#475569;">${escapeHtml(Array.from(r.types).join(', ') || 'opción múltiple')}</td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>`;
+        })()}
+      </div>
+    </section>
+
     <section class="panel-card">
       <h2 style="font-size:1rem;">Bitácora de Evaluación Formativa</h2>
       ${
@@ -493,7 +583,7 @@ function renderTrackingHtml(allEvents, filteredEvents, pendingSync, bank) {
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Fecha</th><th>Alumno</th><th>Grado</th><th>Área</th><th>Desafío</th><th>Intentos</th><th>Pistas (A/S)</th><th>Equipo</th><th>Sheet</th>
+                  <th>Fecha</th><th>Alumno</th><th>Grado</th><th>Área</th><th>Desafío</th><th>Formato</th><th>Intentos</th><th>Pistas (A/S)</th><th>Equipo</th><th>Sheet</th>
                 </tr>
               </thead>
               <tbody>
@@ -507,6 +597,7 @@ function renderTrackingHtml(allEvents, filteredEvents, pendingSync, bank) {
                     <td>${ev.grade}°</td>
                     <td>${escapeHtml(ev.area)}</td>
                     <td>${escapeHtml(ev.challengeTitle)}</td>
+                    <td style="font-size:0.72rem;color:#475569;">${escapeHtml(ev.activityType || 'multiple_choice')}</td>
                     <td class="mono-num">${ev.attempts}</td>
                     <td class="mono-num">${Number(ev.hintsAuto || 0)}A / ${Number(ev.hintsRequested || 0)}S</td>
                     <td>${ev.coopMode ? '🤝 2P' : '1P'}</td>

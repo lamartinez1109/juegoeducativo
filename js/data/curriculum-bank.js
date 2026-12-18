@@ -168,15 +168,49 @@ export function getNextChallengeInArea(
   return deck[(currentIdx + 1) % deck.length];
 }
 
+/**
+ * Mapea el área sugerida por un portal de 1° Ciclo a sus áreas equivalentes en 2° y 3° Ciclo.
+ */
+export function resolveAreaHintForGrade(areaHint, grade) {
+  if (!areaHint) return [];
+  const cycle = getCycleForGrade(Number(grade));
+  if (areaHint === 'Ambiente, Cultura y Tecnología') {
+    if (cycle === 1) return ['Ambiente, Cultura y Tecnología'];
+    if (cycle === 2) return ['Naturaleza, Ambiente y Ciudadanía', 'Sociedad, Ambiente y Ciudadanía'];
+    return ['Ciencias Naturales', 'Ciencias Sociales y Formación Ética'];
+  }
+  return [areaHint];
+}
+
 export function resolvePortalChallenge(
   grade,
   island,
   portalIndexOnIsland,
   completedIds = [],
-  bank = CURRICULUM_BANK
+  bank = CURRICULUM_BANK,
+  areaHint = null
 ) {
   const gradeList = getChallengesForGrade(grade, bank);
   const completedSet = new Set(completedIds);
+
+  if (areaHint) {
+    const allowedAreas = resolveAreaHintForGrade(areaHint, grade);
+    const areaPool = gradeList.filter((c) => allowedAreas.includes(c.area));
+    if (areaPool.length === 0) {
+      return {
+        missingArea: true,
+        expectedArea: areaHint,
+        grade: Number(grade),
+      };
+    }
+    const islandAreaPool = areaPool.filter((c) => c.island === island);
+    const chosenPool = islandAreaPool.length > 0 ? islandAreaPool : areaPool;
+    const pending = chosenPool.filter((c) => !completedSet.has(c.id));
+    if (pending.length > 0) {
+      return pending[portalIndexOnIsland % pending.length];
+    }
+    return chosenPool[portalIndexOnIsland % chosenPool.length];
+  }
 
   const islandPool = gradeList.filter((c) => c.island === island);
   const pool = islandPool.length > 0 ? islandPool : gradeList;

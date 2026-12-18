@@ -1,14 +1,14 @@
 {
   "name": "guardianes-del-oasis-magico",
   "private": true,
-  "version": "1.1.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "node --input-type=module -e \"import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; for (const d of ['js', 'js/data']) for (const f of fs.readdirSync(d)) if (f.endsWith('.js')) execFileSync(process.execPath, ['--check', d + '/' + f], { stdio: 'inherit' });\""
+    "lint": "node --input-type=module -e \"import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) execFileSync(process.execPath, ['--check', p], { stdio: 'inherit' }); } }; walk('js');\""
   },
   "dependencies": {
     "three": "^0.187.0"

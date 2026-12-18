@@ -1,0 +1,217 @@
+/* Álbum Mi Colección Mágica, Cosméticos del Guardián y Accesibilidad */
+.collection-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.collection-card {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.collection-card.unlocked {
+  background: #ffffff;
+  border-color: #a7f3d0;
+}
+
+.collection-card.locked {
+  opacity: 0.7;
+}
+
+.collection-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+}
+
+.collection-name {
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.collection-desc {
+  font-size: 0.75rem;
+  color: #475569;
+  line-height: 1.38;
+}
+
+.collection-fact {
+  font-size: 0.72rem;
+  color: #065f46;
+  background: #ecfdf5;
+  padding: 6px 8px;
+  border-radius: 8px;
+  line-height: 1.32;
+}
+
+.cosmetics-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cosmetics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.cosmetic-btn {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.cosmetic-btn:hover:not(:disabled) {
+  border-color: #38bdf8;
+}
+
+.cosmetic-btn.equipped {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+
+.cosmetic-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cosmetic-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid rgba(15, 23, 42, 0.15);
+}
+
+.level-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 14px;
+}
+
+.classify-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.classify-row {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #ffffff;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.classify-row.bucket-match {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+
+.classify-row.bucket-discard {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.classify-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.classify-pill-btn {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 700;
+  font-size: 0.76rem;
+  border-radius: 9px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.classify-pill-btn.active-match {
+  background: #059669;
+  color: #ffffff;
+  border-color: #059669;
+}
+
+.classify-pill-btn.active-discard {
+  background: #475569;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.complete-blank-box {
+  background: #f0f9ff;
+  border: 1.5px dashed #0284c7;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: #0c4a6e;
+  margin-bottom: 10px;
+}
+
+.tts-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tts-btn:hover {
+  background: #e0f2fe;
+}
+
+/* Alto contraste accesible opcional */
+body.high-contrast-mode {
+  filter: contrast(1.12);
+}
+
+body.high-contrast-mode .btn-outline,
+body.high-contrast-mode .option-btn,
+body.high-contrast-mode .hud-quest-card {
+  border-width: 2.5px;
+}

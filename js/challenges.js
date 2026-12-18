@@ -1,11 +1,38 @@
 /**
- * Ventanas modales nativas del juego (sin React):
- * - Desafío Curricular (diferenciando pistas automáticas vs. pistas solicitadas)
+ * Ventanas modales nativas — Guardianes del Oasis Mágico 2.0:
+ * - Motor modular de desafíos (6 formatos: Opción múltiple equilibrada, Relacionar,
+ *   Ordenar, Completar, Clasificar y Laboratorio visual + opción simple accesible)
+ * - Lectura en voz alta opcional (Web Speech API)
  * - Varita Alquímica del Saber
- * - Mazos por Área Curricular
- * - Misiones y Logros
- * - Diálogo amigable con Guardián NPC
+ * - Mazos por Área Curricular + aviso claro cuando un área no existe en el grado
+ * - Álbum "Mi Colección Mágica" (16 fichas SVG) y Cosméticos del Guardián
+ * - Historia, Misiones (incluye Herbario del Secano), Logros y Nivel del Guardián
+ * - Diálogo evolutivo con NPC por capítulo
+ * - Diploma / Ceremonia Final
  */
+import { isSpeechSupported, speakText, stopSpeaking } from './accessibility/audio-reader.js';
+import {
+  getCompletePrompt,
+  prepareActivitySession,
+} from './activities/activity-engine.js';
+import {
+  getDirectionHint,
+  getEncouragingRetryMessage,
+  getSuccessHeadline,
+} from './activities/activity-feedback.js';
+import {
+  validateClassification,
+  validateCompleteChoice,
+  validateMatchPair,
+  validateMultipleChoice,
+  validateOrderTop,
+  validateVisualLab,
+} from './activities/activity-validator.js';
+import {
+  COLLECTION_CATEGORIES,
+  COLLECTION_ITEMS,
+  renderCollectionSvg,
+} from './collectibles/collection-manager.js';
 import {
   getAreasForGrade,
   getChallengesForGradeAndArea,
@@ -14,239 +41,694 @@ import {
 import { escapeHtml } from './game-save.js';
 import {
   craftToolRecipe,
+  equipCosmetic,
   getActiveBank,
   getCompletedChallengeIdsForActiveStudent,
+  getStudentDisplayName,
   recordChallengeCompletion,
   state,
 } from './game-state.js';
+import {
+  COSMETIC_ITEMS,
+  computeGuardianProgress,
+} from './progression.js';
 import { evaluateAchievements, evaluateQuests } from './quests.js';
 import { syncEventsToGoogleSheets } from './sheets-sync.js';
 import { soundFx } from './sound-fx.js';
-import { ALCHEMY_RECIPES, ELEMENTS } from './world-config.js';
+import {
+  ISLAND_CHAPTERS,
+  buildDiplomaSvg,
+  getIslandRestorationLevel,
+  getWorldRestorationStats,
+} from './story.js';
+import { ALCHEMY_RECIPES, ELEMENTS, ISLANDS, PORTAL_NODES } from './world-config.js';
 
 let selectedAlchemyEls = [];
 let alchemyFeedback = '';
+let collectionTab = 'album'; // 'album' | 'cosmetics'
+let collectionCategory = 'all';
 
 let challengeRuntime = {
   id: null,
+  activityType: 'multiple_choice',
+  meta: null,
+  balancedOptions: [],
+  simpleFallback: false,
   attempts: 0,
   hintsAuto: 0,
   hintsRequested: 0,
   showHint: false,
   solved: false,
-  lastWrongIndex: null,
+  lastWrongOrigIdx: null,
+  lastWrongText: '',
   rewardSummary: '',
+  worldReactionText: '',
+  allRestoredNow: false,
+  // visual_lab
+  labValue: 0,
+  labSpec: null,
+  // match
+  matchData: null,
+  selectedLeftId: null,
+  matchedIds: [],
+  wrongMatchMsg: '',
+  // order
+  orderItems: [],
+  selectedTopOrigIdx: null,
+  // classify
+  classifyBuckets: {},
+  // discovery clues
+  discoveryCards: [],
+  revealedCards: [],
 };
 
 function resetChallengeRuntime(ch) {
+  stopSpeaking();
+  const session = prepareActivitySession(ch);
   challengeRuntime = {
     id: ch.id,
+    activityType: session.activityType,
+    meta: session.meta,
+    balancedOptions: session.balancedOptions,
+    simpleFallback: false,
     attempts: 0,
     hintsAuto: 0,
     hintsRequested: 0,
     showHint: false,
     solved: false,
-    lastWrongIndex: null,
+    lastWrongOrigIdx: null,
+    lastWrongText: '',
     rewardSummary: '',
+    worldReactionText: '',
+    allRestoredNow: false,
+    labValue: session.labSpec ? session.labSpec.initial : 0,
+    labSpec: session.labSpec,
+    matchData: session.matchData,
+    selectedLeftId: null,
+    matchedIds: [],
+    wrongMatchMsg: '',
+    orderItems: session.orderItems || [],
+    selectedTopOrigIdx: null,
+    classifyBuckets: {},
+    discoveryCards: session.discoveryCards || [],
+    revealedCards: [],
   };
 }
 
-export function renderActiveModal(modalRoot, onClose) {
-  if (!state.activeModal) {
-    modalRoot.classList.add('hidden');
-    modalRoot.innerHTML = '';
+function getEffectiveType(rt) {
+  return rt.simpleFallback ? 'multiple_choice' : rt.activityType;
+}
+
+function completeChallengeAction(root, onClose, challenge, portal) {
+  const rt = challengeRuntime;
+  soundFx.success();
+  rt.solved = true;
+  rt.lastWrongOrigIdx = null;
+  rt.lastWrongText = '';
+  rt.wrongMatchMsg = '';
+
+  const res = recordChallengeCompletion({
+    challenge,
+    portalId: portal?.id || null,
+    attempts: rt.attempts,
+    hintsAuto: rt.hintsAuto,
+    hintsRequested: rt.hintsRequested,
+    activityType: getEffectiveType(rt),
+  });
+
+  rt.allRestoredNow = res.allRestoredNow;
+  const chap = ISLAND_CHAPTERS[res.restoredIslandId];
+  const islObj = ISLANDS.find((i) => i.id === res.restoredIslandId);
+  const islName = islObj ? islObj.name : 'el archipiélago';
+
+  if (res.allRestoredNow) {
+    soundFx.finale();
+    rt.worldReactionText = `¡Todas las islas brillan! El Corazón del Oasis y la Corona celeste se encendieron en el cielo.`;
+  } else if (res.islandRestoredNow && chap) {
+    soundFx.restoreIsland();
+    rt.worldReactionText = `¡${islName} restaurada al 100%! El Faro Santuario iluminó el cielo y ganaste el ${chap.restorationSeal}.`;
+  } else if (res.newIslandLevel === 1) {
+    soundFx.restoreIsland();
+    rt.worldReactionText = `¡El mundo reaccionó! La fuente de agua de ${islName} volvió a correr y se encendió el farol del sendero.`;
+  } else if (res.newIslandLevel === 2) {
+    soundFx.restoreIsland();
+    rt.worldReactionText = `¡${islName} florece! Crecieron nuevos árboles nativos y brilló el segundo farol del camino.`;
+  } else {
+    rt.worldReactionText = `Tu aprendizaje fortaleció la energía del Corazón del Oasis.`;
+  }
+
+  rt.rewardSummary = getSuccessHeadline(res.isFirstTime, res.sparksEarned);
+
+  if (state.scriptUrl.trim()) {
+    syncEventsToGoogleSheets(state.scriptUrl, [...state.events, res.record]).catch(() => {});
+  }
+
+  renderChallengeModal(root, onClose);
+}
+
+function registerMistake(root, onClose, wrongOrigIdx = null, detailText = '') {
+  const rt = challengeRuntime;
+  soundFx.gentleHint();
+  rt.attempts += 1;
+  rt.lastWrongOrigIdx = wrongOrigIdx;
+  if (!rt.showHint) {
+    rt.showHint = true;
+    rt.hintsAuto += 1;
+  }
+  rt.lastWrongText = getEncouragingRetryMessage(rt.attempts, detailText);
+  renderChallengeModal(root, onClose);
+}
+
+export function renderActiveModal(root, onClose) {
+  const closeWithSpeechStop = () => {
+    stopSpeaking();
+    onClose();
+  };
+  const modal = state.activeModal;
+  if (!modal) {
+    stopSpeaking();
+    root.classList.add('hidden');
+    root.innerHTML = '';
     return;
   }
 
-  modalRoot.classList.remove('hidden');
+  root.classList.remove('hidden');
 
-  if (state.activeModal === 'challenge' && state.activeChallengeData) {
-    renderChallengeModal(modalRoot, onClose);
-  } else if (state.activeModal === 'alchemy') {
-    renderAlchemyModal(modalRoot, onClose);
-  } else if (state.activeModal === 'areas') {
-    renderAreasModal(modalRoot, onClose);
-  } else if (state.activeModal === 'quests') {
-    renderQuestsModal(modalRoot, onClose);
-  } else if (state.activeModal === 'npc' && state.activeNpcIsland) {
-    renderNpcModal(modalRoot, onClose);
-  } else {
-    onClose();
+  if (modal === 'challenge' && state.activeChallengeData?.challenge) {
+    const ch = state.activeChallengeData.challenge;
+    if (challengeRuntime.id !== ch.id) resetChallengeRuntime(ch);
+    renderChallengeModal(root, closeWithSpeechStop);
+  } else if (modal === 'missing_area' && state.missingAreaInfo) {
+    renderMissingAreaModal(root, closeWithSpeechStop);
+  } else if (modal === 'alchemy') {
+    renderAlchemyModal(root, closeWithSpeechStop);
+  } else if (modal === 'areas') {
+    renderAreasModal(root, closeWithSpeechStop);
+  } else if (modal === 'quests') {
+    renderQuestsModal(root, closeWithSpeechStop);
+  } else if (modal === 'collection') {
+    renderCollectionModal(root, closeWithSpeechStop);
+  } else if (modal === 'npc' && state.activeNpcIsland) {
+    renderNpcModal(root, closeWithSpeechStop);
+  } else if (modal === 'finale') {
+    renderFinaleModal(root, closeWithSpeechStop);
   }
+}
+
+function renderMissingAreaModal(root, onClose) {
+  const info = state.missingAreaInfo;
+  root.innerHTML = `
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ma-title">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <div>
+            <div class="challenge-kicker">Portal curricular · ${escapeHtml(info.portalLabel || '')}</div>
+            <h2 id="ma-title" class="challenge-title">Área no disponible en ${info.grade}° grado</h2>
+          </div>
+          <button type="button" class="modal-close" id="btn-ma-close" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="challenge-sub" style="line-height:1.5;">
+            Este portal está reservado para <strong>${escapeHtml(info.expectedArea)}</strong>, pero el banco curricular
+            de ${info.grade}° grado no tiene consignas cargadas para esa área todavía.
+            Elegí un desafío disponible desde el menú de Áreas.
+          </p>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="btn btn-outline" id="btn-ma-ok">Cerrar</button>
+            <button type="button" class="btn btn-primary" id="btn-ma-areas">Abrir Áreas de ${info.grade}°</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  root.querySelector('#btn-ma-close')?.addEventListener('click', onClose);
+  root.querySelector('#btn-ma-ok')?.addEventListener('click', onClose);
+  root.querySelector('#btn-ma-areas')?.addEventListener('click', () => {
+    state.activeModal = 'areas';
+    renderActiveModal(root, onClose);
+  });
+}
+
+function renderInteractiveStage(challenge, rt) {
+  const effective = getEffectiveType(rt);
+  const balanced = rt.balancedOptions;
+
+  if (effective === 'visual_lab' && rt.labSpec) {
+    const spec = rt.labSpec;
+    const visualCount = Math.min(Math.max(0, rt.labValue), 30);
+    const showVisualGrid = spec.maxVal <= 40 && spec.step === 1;
+    return `
+      <div class="interaction-stage lab-stage">
+        <div class="lab-readout-row">
+          <div>
+            <div class="lab-label">Tu valor actual</div>
+            <div class="lab-value mono-num">${rt.labValue}${spec.unit ? ` <span class="lab-unit">${escapeHtml(spec.unit)}</span>` : ''}</div>
+          </div>
+          <div class="lab-range-hint mono-num">Rango: ${spec.minVal} a ${spec.maxVal}</div>
+        </div>
+
+        ${
+          showVisualGrid
+            ? `<div class="lab-visual-tray" aria-hidden="true">
+                ${Array.from({ length: visualCount })
+                  .map(() => `<span class="lab-glyph">●</span>`)
+                  .join('')}
+                ${visualCount === 0 ? `<span class="lab-empty">Todavía no agregaste unidades</span>` : ''}
+              </div>`
+            : ''
+        }
+
+        <div class="lab-controls">
+          <button type="button" class="btn btn-outline btn-sm lab-step-btn" data-lab-delta="${-spec.step * 5}">−${spec.step * 5}</button>
+          <button type="button" class="btn btn-outline btn-sm lab-step-btn" data-lab-delta="${-spec.step}">−${spec.step}</button>
+          <input id="lab-slider" type="range" class="lab-slider" min="${spec.minVal}" max="${spec.maxVal}" step="${spec.step}" value="${rt.labValue}" aria-label="Ajustar respuesta numérica" />
+          <button type="button" class="btn btn-outline btn-sm lab-step-btn" data-lab-delta="${spec.step}">+${spec.step}</button>
+          <button type="button" class="btn btn-outline btn-sm lab-step-btn" data-lab-delta="${spec.step * 5}">+${spec.step * 5}</button>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="btn-lab-check" ${rt.solved ? 'disabled' : ''}>
+            Comprobar valor
+          </button>
+        </div>
+      </div>`;
+  }
+
+  if (effective === 'match' && rt.matchData) {
+    const md = rt.matchData;
+    return `
+      <div class="interaction-stage match-stage">
+        <div class="match-columns">
+          <div class="match-col">
+            <div class="match-col-title">Conceptos / Pistas</div>
+            ${md.pairs
+              .map((p) => {
+                const isDone = rt.matchedIds.includes(p.id);
+                const isSel = rt.selectedLeftId === p.id;
+                return `
+                  <button type="button" class="match-card ${isSel ? 'selected' : ''} ${isDone ? 'matched' : ''}" data-match-left="${p.id}" ${isDone || rt.solved ? 'disabled' : ''}>
+                    ${isDone ? '✓ ' : ''}${escapeHtml(p.left)}
+                  </button>`;
+              })
+              .join('')}
+          </div>
+          <div class="match-col">
+            <div class="match-col-title">Elegí su pareja correcta</div>
+            ${md.rightItems
+              .map((r) => {
+                const isDone = !r.isWrong && rt.matchedIds.includes(r.pairId);
+                return `
+                  <button type="button" class="match-card right ${isDone ? 'matched' : ''}" data-match-right="${r.id}" ${isDone || rt.solved ? 'disabled' : ''}>
+                    ${isDone ? '✓ ' : ''}${escapeHtml(r.label)}
+                  </button>`;
+              })
+              .join('')}
+          </div>
+        </div>
+        ${rt.wrongMatchMsg ? `<p class="inline-warn-msg">${escapeHtml(rt.wrongMatchMsg)}</p>` : ''}
+      </div>`;
+  }
+
+  if (effective === 'order') {
+    const items = rt.orderItems;
+    const selectedObj =
+      rt.selectedTopOrigIdx !== null
+        ? items.find((i) => i.origIdx === rt.selectedTopOrigIdx)
+        : null;
+    return `
+      <div class="interaction-stage order-stage">
+        <div class="order-target-slot ${selectedObj ? 'filled' : ''}">
+          <span class="order-slot-label">Puesto 1 · Tu elección</span>
+          <span class="order-slot-value">${selectedObj ? escapeHtml(selectedObj.label) : 'Tocá una ficha abajo para ubicarla acá'}</span>
+        </div>
+
+        <div class="order-tray">
+          ${items
+            .map((it) => {
+              const isSelected = rt.selectedTopOrigIdx === it.origIdx;
+              const isWrong = rt.lastWrongOrigIdx === it.origIdx && !rt.solved;
+              return `
+                <button type="button" class="order-tile ${isSelected ? 'selected' : ''} ${isWrong ? 'wrong' : ''}" data-order-idx="${it.origIdx}" ${rt.solved ? 'disabled' : ''}>
+                  <span>${escapeHtml(it.label)}</span>
+                </button>`;
+            })
+            .join('')}
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="btn-order-check" ${rt.selectedTopOrigIdx === null || rt.solved ? 'disabled' : ''}>
+            Confirmar orden
+          </button>
+        </div>
+      </div>`;
+  }
+
+  if (effective === 'classify') {
+    return `
+      <div class="interaction-stage">
+        <div class="classify-grid">
+          ${balanced
+            .map((opt) => {
+              const bucket = rt.classifyBuckets[opt.origIdx] || '';
+              return `
+                <div class="classify-row ${bucket === 'match' ? 'bucket-match' : bucket === 'discard' ? 'bucket-discard' : ''}">
+                  <span style="font-weight:700;font-size:0.86rem;color:#0f172a;flex:1;min-width:160px;">
+                    ${escapeHtml(opt.text)}
+                  </span>
+                  <div class="classify-actions">
+                    <button type="button" class="classify-pill-btn ${bucket === 'match' ? 'active-match' : ''}" data-cls-idx="${opt.origIdx}" data-cls-bucket="match" ${rt.solved ? 'disabled' : ''}>
+                      ✓ Corresponde
+                    </button>
+                    <button type="button" class="classify-pill-btn ${bucket === 'discard' ? 'active-discard' : ''}" data-cls-idx="${opt.origIdx}" data-cls-bucket="discard" ${rt.solved ? 'disabled' : ''}>
+                      Descartar
+                    </button>
+                  </div>
+                </div>`;
+            })
+            .join('')}
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+          <button type="button" class="btn btn-primary" id="btn-classify-check" ${rt.solved ? 'disabled' : ''}>
+            Comprobar clasificación
+          </button>
+        </div>
+      </div>`;
+  }
+
+  // Modo completar y opción múltiple equilibrada (A, B, C)
+  const isComplete = effective === 'complete';
+  return `
+    <div>
+      ${
+        isComplete
+          ? `<div class="complete-blank-box">${escapeHtml(getCompletePrompt(challenge))}</div>`
+          : ''
+      }
+      <div class="options-list">
+        ${balanced
+          .map((opt, idx) => {
+            const letter = String.fromCharCode(65 + idx);
+            let cls = 'option-btn';
+            if (rt.solved && opt.origIdx === challenge.correctIndex) cls += ' correct';
+            else if (rt.lastWrongOrigIdx === opt.origIdx && !rt.solved) cls += ' wrong';
+            return `
+              <button type="button" class="${cls}" data-opt-idx="${opt.origIdx}" ${rt.solved ? 'disabled' : ''}>
+                <div class="option-row-inner">
+                  <span class="option-letter">${letter}</span>
+                  <span>${escapeHtml(opt.text)}</span>
+                </div>
+                ${
+                  rt.solved && opt.origIdx === challenge.correctIndex
+                    ? '<span style="font-weight:800;font-size:0.75rem;color:#047857;">✓</span>'
+                    : ''
+                }
+              </button>`;
+          })
+          .join('')}
+      </div>
+    </div>`;
 }
 
 function renderChallengeModal(root, onClose) {
   const { challenge, portal } = state.activeChallengeData;
-  if (challengeRuntime.id !== challenge.id) resetChallengeRuntime(challenge);
-
-  const bank = getActiveBank();
-  const grade = Number(state.save.profile.grade);
-  const deck = getChallengesForGradeAndArea(grade, challenge.area, bank);
-  const pos = deck.findIndex((c) => c.id === challenge.id) + 1;
   const rt = challengeRuntime;
-
-  const cueHtml = challenge.visualCue
-    ? `
-      <div class="visual-cue-box">
-        <div class="visual-cue-items">
-          ${challenge.visualCue.items
-            .map((it) => `<span class="visual-cue-item">${escapeHtml(it)}</span>`)
-            .join('')}
-        </div>
-        ${
-          challenge.visualCue.caption
-            ? `<p class="visual-cue-caption">${escapeHtml(challenge.visualCue.caption)}</p>`
-            : ''
-        }
-      </div>`
-    : '';
-
-  const optionsHtml = challenge.options
-    .map((opt, idx) => {
-      const isCorrect = rt.solved && idx === challenge.correctIndex;
-      const isWrong = rt.lastWrongIndex === idx;
-      const cls = isCorrect ? 'option-btn correct' : isWrong ? 'option-btn wrong' : 'option-btn';
-      return `
-        <button type="button" class="${cls}" data-opt-idx="${idx}" ${rt.solved ? 'disabled' : ''}>
-          <span style="display:flex;align-items:center;gap:12px;">
-            <span class="option-letter">${String.fromCharCode(65 + idx)}</span>
-            <span>${escapeHtml(opt)}</span>
-          </span>
-          <span>${isCorrect ? '✔' : ''}</span>
-        </button>`;
-    })
-    .join('');
+  const grade = Number(state.save.profile.grade);
+  const bank = getActiveBank();
+  const islObj = ISLANDS.find((i) => i.id === (portal?.island || challenge.island));
+  const islName = islObj ? islObj.name : challenge.island;
+  const effective = getEffectiveType(rt);
+  const modeMeta = rt.simpleFallback
+    ? { label: 'Opción simple', instruction: 'Elegí la respuesta correcta entre las 3 opciones.' }
+    : rt.meta;
+  const canToggleSimple = rt.activityType !== 'multiple_choice' && !rt.solved;
+  const speechOk = isSpeechSupported();
 
   root.innerHTML = `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ch-modal-title">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ch-title">
       <div class="modal-card">
         <div class="modal-header">
-          <div>
-            <div class="challenge-meta-row">
-              <span class="badge badge-sky">${escapeHtml(challenge.area)}</span>
-              ${
-                deck.length > 0
-                  ? `<span class="badge badge-amber mono-num">Consigna ${pos} de ${deck.length}</span>`
-                  : ''
-              }
-              <span class="badge badge-emerald">${escapeHtml(challenge.axis)}</span>
-              <span class="badge badge-slate">Capacidad: ${escapeHtml(challenge.capacity)}</span>
+          <div style="flex:1;min-width:0;">
+            <div class="challenge-kicker">
+              ${escapeHtml(challenge.grade)}° Grado · ${escapeHtml(challenge.area)} · ${escapeHtml(modeMeta.label)}
             </div>
-            <h2 id="ch-modal-title" class="challenge-title">${escapeHtml(challenge.title)}</h2>
-            ${challenge.subArea ? `<p class="challenge-sub">${escapeHtml(challenge.subArea)}</p>` : ''}
+            <h2 id="ch-title" class="challenge-title">${escapeHtml(challenge.title)}</h2>
+            <p class="challenge-sub">${escapeHtml(portal ? `${portal.label} · ${islName}` : `${challenge.subArea} · ${islName}`)}</p>
           </div>
-          <button type="button" class="modal-close" id="btn-modal-close" aria-label="Cerrar desafío">×</button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${
+              speechOk
+                ? `<button type="button" class="tts-btn" id="btn-ch-tts" aria-label="Escuchar consigna en voz alta">🔊 Escuchar</button>`
+                : ''
+            }
+            <button type="button" class="modal-close" id="btn-ch-close" aria-label="Cerrar desafío">×</button>
+          </div>
         </div>
 
         <div class="modal-body">
-          <div class="challenge-story">📖 ${escapeHtml(challenge.storyContext)}</div>
-          ${cueHtml}
-          <div class="challenge-question">${escapeHtml(challenge.question)}</div>
+          <div class="challenge-story">${escapeHtml(challenge.storyContext)}</div>
+
+          <div>
+            <p class="challenge-question">${escapeHtml(challenge.question)}</p>
+            <p class="challenge-mode-hint">${escapeHtml(modeMeta.instruction)}</p>
+          </div>
+
+          ${renderInteractiveStage(challenge, rt)}
 
           ${
-            state.coopActive && !rt.solved
-              ? `<div class="coop-banner"><strong>Equipo 2P (Trabajo con otros):</strong> ${escapeHtml(challenge.coopPrompt)}</div>`
+            rt.lastWrongText && !rt.solved
+              ? `<div class="feedback-banner" style="background:#fffbeb;border:1px solid #fde68a;color:#78350f;">${escapeHtml(rt.lastWrongText)}</div>`
               : ''
           }
 
-          <div class="options-list">${optionsHtml}</div>
-
           ${
             rt.showHint && !rt.solved
-              ? `
-                <div class="hint-box">
-                  <strong>💡 ¡Buen intento! Cada error es una ventana para aprender:</strong>
+              ? `<div class="hint-box">
+                  <div class="hint-box-title">Ventana para aprender (pista)</div>
                   <p>${escapeHtml(challenge.learningWindowHint)}</p>
                 </div>`
               : ''
           }
 
           ${
-            !rt.solved
-              ? `
-                <div class="hint-footer">
-                  <span class="attempt-counter mono-num">
-                    Intentos: ${rt.attempts} · Pistas automáticas: ${rt.hintsAuto} · Pistas solicitadas: ${rt.hintsRequested}
-                  </span>
+            rt.solved
+              ? `<div class="celebration-box">
+                  <div class="celebration-title">${escapeHtml(rt.rewardSummary)}</div>
+                  <p class="celebration-text">${escapeHtml(challenge.celebrationNote)}</p>
                   ${
-                    !rt.showHint
-                      ? `<button type="button" class="btn btn-outline btn-sm" id="btn-request-hint">💡 Pedir pista del Guardián</button>`
+                    rt.worldReactionText
+                      ? `<p class="celebration-world">${escapeHtml(rt.worldReactionText)}</p>`
                       : ''
                   }
+                  <p class="celebration-meta">
+                    Capacidad: <strong>${escapeHtml(challenge.capacity)}</strong> · Formato: ${escapeHtml(modeMeta.label)} · Intentos: ${rt.attempts}
+                  </p>
                 </div>`
-              : `
-                <div class="celebration-box">
-                  <div>
-                    <strong>🏆 ${escapeHtml(challenge.celebrationNote)}</strong>
-                    <p class="celebration-meta">${escapeHtml(rt.rewardSummary)}</p>
-                  </div>
-                  <div class="celebration-actions">
-                    ${
-                      deck.length > 1
-                        ? `<button type="button" class="btn btn-outline" id="btn-next-area">Siguiente consigna de ${escapeHtml(challenge.area)} →</button>`
-                        : ''
-                    }
-                    <button type="button" class="btn btn-primary" id="btn-done-close">Seguir explorando</button>
-                  </div>
-                </div>`
+              : ''
           }
+
+          <div class="modal-footer-bar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              ${
+                !rt.solved && !rt.showHint
+                  ? `<button type="button" class="btn btn-soft btn-sm" id="btn-req-hint">Pedir pista</button>`
+                  : `<span style="font-size:0.74rem;color:#64748b;">Eje: ${escapeHtml(challenge.axis)}</span>`
+              }
+              ${
+                canToggleSimple
+                  ? `<button type="button" class="btn btn-outline btn-sm" id="btn-toggle-simple">
+                      ${rt.simpleFallback ? 'Volver a modo interactivo' : 'Cambiar a opción simple'}
+                    </button>`
+                  : ''
+              }
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${
+                rt.solved
+                  ? rt.allRestoredNow
+                    ? `<button type="button" class="btn btn-amber" id="btn-open-finale">Ver Diploma Final</button>
+                       <button type="button" class="btn btn-primary" id="btn-ch-done">Seguir explorando</button>`
+                    : `<button type="button" class="btn btn-sky" id="btn-next-area">Siguiente en ${escapeHtml(challenge.area)}</button>
+                       <button type="button" class="btn btn-primary" id="btn-ch-done">Volver al Mapa 3D</button>`
+                  : `<button type="button" class="btn btn-outline btn-sm" id="btn-ch-back">Seguir explorando</button>`
+              }
+            </div>
+          </div>
         </div>
       </div>
     </div>`;
 
-  root.querySelector('#btn-modal-close')?.addEventListener('click', onClose);
-  root.querySelector('#btn-done-close')?.addEventListener('click', onClose);
+  // Auto-lectura si está activada en preferencias
+  if (state.globalSettings.ttsEnabled && !rt.solved && rt.attempts === 0 && !rt.showHint) {
+    speakText(`${challenge.title}. ${challenge.question}`);
+  }
 
-  root.querySelector('#btn-request-hint')?.addEventListener('click', () => {
-    if (!rt.showHint) {
-      rt.showHint = true;
-      rt.hintsRequested += 1;
-      soundFx.gentleHint();
-      renderChallengeModal(root, onClose);
+  root.querySelector('#btn-ch-tts')?.addEventListener('click', () => {
+    const text = `${challenge.title}. ${challenge.storyContext}. ${challenge.question}. ${modeMeta.instruction}`;
+    speakText(text);
+  });
+
+  root.querySelector('#btn-ch-close')?.addEventListener('click', onClose);
+  root.querySelector('#btn-ch-back')?.addEventListener('click', onClose);
+  root.querySelector('#btn-ch-done')?.addEventListener('click', onClose);
+  root.querySelector('#btn-open-finale')?.addEventListener('click', () => {
+    state.activeModal = 'finale';
+    renderActiveModal(root, onClose);
+  });
+
+  root.querySelector('#btn-req-hint')?.addEventListener('click', () => {
+    rt.showHint = true;
+    rt.hintsRequested += 1;
+    renderChallengeModal(root, onClose);
+  });
+
+  root.querySelector('#btn-toggle-simple')?.addEventListener('click', () => {
+    rt.simpleFallback = !rt.simpleFallback;
+    rt.lastWrongOrigIdx = null;
+    rt.lastWrongText = '';
+    rt.wrongMatchMsg = '';
+    renderChallengeModal(root, onClose);
+  });
+
+  // Eventos: Laboratorio visual
+  root.querySelector('#lab-slider')?.addEventListener('input', (e) => {
+    rt.labValue = Number(e.target.value);
+    const valEl = root.querySelector('.lab-value');
+    if (valEl && rt.labSpec) {
+      valEl.innerHTML = `${rt.labValue}${rt.labSpec.unit ? ` <span class="lab-unit">${escapeHtml(rt.labSpec.unit)}</span>` : ''}`;
+    }
+    const tray = root.querySelector('.lab-visual-tray');
+    if (tray) {
+      const vc = Math.min(Math.max(0, rt.labValue), 30);
+      tray.innerHTML =
+        Array.from({ length: vc })
+          .map(() => `<span class="lab-glyph">●</span>`)
+          .join('') + (vc === 0 ? `<span class="lab-empty">Todavía no agregaste unidades</span>` : '');
     }
   });
 
+  root.querySelectorAll('[data-lab-delta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!rt.labSpec || rt.solved) return;
+      const delta = Number(btn.getAttribute('data-lab-delta'));
+      rt.labValue = Math.max(
+        rt.labSpec.minVal,
+        Math.min(rt.labSpec.maxVal, rt.labValue + delta)
+      );
+      soundFx.flip();
+      renderChallengeModal(root, onClose);
+    });
+  });
+
+  root.querySelector('#btn-lab-check')?.addEventListener('click', () => {
+    if (rt.solved || !rt.labSpec) return;
+    const res = validateVisualLab(rt.labValue, rt.labSpec);
+    if (res.ok) {
+      rt.attempts += 1;
+      completeChallengeAction(root, onClose, challenge, portal);
+    } else {
+      registerMistake(root, onClose, null, getDirectionHint(res));
+    }
+  });
+
+  // Eventos: Conectar parejas
+  root.querySelectorAll('[data-match-left]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (rt.solved) return;
+      rt.selectedLeftId = btn.getAttribute('data-match-left');
+      rt.wrongMatchMsg = '';
+      soundFx.flip();
+      renderChallengeModal(root, onClose);
+    });
+  });
+
+  root.querySelectorAll('[data-match-right]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (rt.solved || !rt.matchData) return;
+      const rightId = btn.getAttribute('data-match-right');
+      const rItem = rt.matchData.rightItems.find((x) => x.id === rightId);
+      const res = validateMatchPair(rt.selectedLeftId, rItem);
+      if (res.reason === 'no_left_selected') {
+        rt.wrongMatchMsg = getDirectionHint(res);
+        renderChallengeModal(root, onClose);
+        return;
+      }
+      if (res.ok) {
+        rt.matchedIds.push(rItem.pairId);
+        rt.selectedLeftId = null;
+        rt.wrongMatchMsg = '';
+        soundFx.connect();
+        if (rt.matchedIds.length >= rt.matchData.pairs.length) {
+          rt.attempts += 1;
+          completeChallengeAction(root, onClose, challenge, portal);
+        } else {
+          renderChallengeModal(root, onClose);
+        }
+      } else {
+        rt.selectedLeftId = null;
+        rt.wrongMatchMsg = getDirectionHint(res);
+        registerMistake(root, onClose, null, getDirectionHint(res));
+      }
+    });
+  });
+
+  // Eventos: Ordenar secuencia
+  root.querySelectorAll('[data-order-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (rt.solved) return;
+      rt.selectedTopOrigIdx = Number(btn.getAttribute('data-order-idx'));
+      rt.lastWrongOrigIdx = null;
+      soundFx.flip();
+      renderChallengeModal(root, onClose);
+    });
+  });
+
+  root.querySelector('#btn-order-check')?.addEventListener('click', () => {
+    if (rt.solved) return;
+    const res = validateOrderTop(rt.selectedTopOrigIdx, challenge);
+    if (res.ok) {
+      rt.attempts += 1;
+      completeChallengeAction(root, onClose, challenge, portal);
+    } else {
+      registerMistake(root, onClose, rt.selectedTopOrigIdx, getDirectionHint(res));
+    }
+  });
+
+  // Eventos: Clasificar
+  root.querySelectorAll('[data-cls-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (rt.solved) return;
+      const idx = Number(btn.getAttribute('data-cls-idx'));
+      const bucket = btn.getAttribute('data-cls-bucket');
+      rt.classifyBuckets[idx] = bucket;
+      soundFx.flip();
+      renderChallengeModal(root, onClose);
+    });
+  });
+
+  root.querySelector('#btn-classify-check')?.addEventListener('click', () => {
+    if (rt.solved) return;
+    const res = validateClassification(rt.classifyBuckets, challenge);
+    if (res.ok) {
+      rt.attempts += 1;
+      completeChallengeAction(root, onClose, challenge, portal);
+    } else {
+      registerMistake(root, onClose, null, getDirectionHint(res));
+    }
+  });
+
+  // Eventos: Opción múltiple y Completar
   root.querySelectorAll('[data-opt-idx]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (rt.solved) return;
-      const idx = Number(btn.getAttribute('data-opt-idx'));
-      rt.attempts += 1;
-
-      if (idx === challenge.correctIndex) {
-        soundFx.success();
-        rt.solved = true;
-        rt.lastWrongIndex = null;
-        const { record, isFirstTime, sparksEarned } = recordChallengeCompletion({
-          challenge,
-          portalId: portal?.id || null,
-          attempts: rt.attempts,
-          hintsAuto: rt.hintsAuto,
-          hintsRequested: rt.hintsRequested,
-        });
-        rt.rewardSummary = isFirstTime
-          ? `+${sparksEarned} Chispas de Saber registradas (Intentos: ${record.attempts} · Pistas auto: ${record.hintsAuto} · Solicitadas: ${record.hintsRequested}).`
-          : `¡Excelente repaso! (Sin duplicar recompensa de Chispas. Registrado en tu bitácora docente.)`;
-        renderChallengeModal(root, onClose);
-
-        // Sincronización en segundo plano sin bloquear al alumno
-        if (state.scriptUrl) {
-          syncEventsToGoogleSheets(state.scriptUrl, state.events).then((res) => {
-            if (res.syncedIds.length > 0) {
-              const idSet = new Set(res.syncedIds);
-              state.events = state.events.map((e) =>
-                idSet.has(e.id) ? { ...e, syncedToSheet: true } : e
-              );
-            }
-          });
-        }
+      const origIdx = Number(btn.getAttribute('data-opt-idx'));
+      const res =
+        effective === 'complete'
+          ? validateCompleteChoice(origIdx, challenge)
+          : validateMultipleChoice(origIdx, challenge);
+      if (res.ok) {
+        rt.attempts += 1;
+        completeChallengeAction(root, onClose, challenge, portal);
       } else {
-        soundFx.gentleHint();
-        rt.lastWrongIndex = idx;
-        if (!rt.showHint) {
-          rt.showHint = true;
-          rt.hintsAuto += 1;
-        }
-        renderChallengeModal(root, onClose);
+        registerMistake(root, onClose, origIdx, '');
       }
     });
   });
@@ -279,15 +761,15 @@ function renderAlchemyModal(root, onClose) {
       <div class="modal-card">
         <div class="modal-header">
           <div>
-            <h2 id="alc-title" class="challenge-title">🪄 La Varita Alquímica del Saber</h2>
-            <p class="challenge-sub">Combiná 2 elementos mendocinos para construir herramientas y cruzar entre islas.</p>
+            <h2 id="alc-title" class="challenge-title">Varita Alquímica del Saber</h2>
+            <p class="challenge-sub">Combiná 2 elementos mendocinos para construir herramientas y desbloquear nuevas islas.</p>
           </div>
           <button type="button" class="modal-close" id="btn-alc-close" aria-label="Cerrar varita">×</button>
         </div>
 
         <div class="modal-body">
           <div>
-            <p class="field-label">1. Tus elementos disponibles (clic izquierdo para elegir 2):</p>
+            <p class="field-label">1. Tus elementos disponibles (elegí 2):</p>
             <div class="elements-grid">
               ${elList
                 .map((el) => {
@@ -312,7 +794,7 @@ function renderAlchemyModal(root, onClose) {
           <div class="combine-bar">
             <span>${escapeHtml(statusText)}</span>
             <button type="button" class="btn btn-primary" id="btn-alc-combine" ${selectedAlchemyEls.length !== 2 ? 'disabled' : ''}>
-              ✨ Combinar en Varita
+              Combinar elementos
             </button>
           </div>
 
@@ -327,11 +809,12 @@ function renderAlchemyModal(root, onClose) {
             <div class="recipes-grid">
               ${ALCHEMY_RECIPES.map((rec) => {
                 const isBuilt = built.includes(rec.id);
-                const canCraft = (inv[rec.ingredients[0]] || 0) > 0 && (inv[rec.ingredients[1]] || 0) > 0;
+                const canCraft =
+                  (inv[rec.ingredients[0]] || 0) > 0 && (inv[rec.ingredients[1]] || 0) > 0;
                 return `
                   <button type="button" class="recipe-card ${isBuilt ? 'built' : canCraft ? 'ready' : ''}" data-rec-id="${rec.id}">
                     <div style="font-weight:800;font-size:0.86rem;color:#0f172a;">
-                      ${isBuilt ? '✅ ' : ''}${escapeHtml(rec.name)}
+                      ${isBuilt ? '✓ ' : ''}${escapeHtml(rec.name)}
                     </div>
                     <div style="margin-top:3px;font-size:0.74rem;font-weight:700;color:#475569;">
                       ${escapeHtml(ELEMENTS[rec.ingredients[0]].shortName)} + ${escapeHtml(ELEMENTS[rec.ingredients[1]].shortName)}
@@ -357,7 +840,7 @@ function renderAlchemyModal(root, onClose) {
       if (selectedAlchemyEls.includes(id)) {
         selectedAlchemyEls = selectedAlchemyEls.filter((x) => x !== id);
       } else if ((inv[id] || 0) <= 0) {
-        alchemyFeedback = `Todavía no recolectaste ${ELEMENTS[id].name}. ¡Explorá las islas para juntarlo!`;
+        alchemyFeedback = `Todavía no recolectaste ${ELEMENTS[id].name}. Explorá las islas para juntarlo.`;
       } else if (selectedAlchemyEls.length < 2) {
         selectedAlchemyEls = [...selectedAlchemyEls, id];
       } else {
@@ -415,8 +898,8 @@ function renderAreasModal(root, onClose) {
       <div class="modal-card">
         <div class="modal-header">
           <div>
-            <h2 id="areas-title" class="challenge-title">📚 Mazos por Área · ${grade}° Grado</h2>
-            <p class="challenge-sub">Elegí cualquier área curricular del DCP Mendoza para resolver sus consignas.</p>
+            <h2 id="areas-title" class="challenge-title">Mazos por Área · ${grade}° Grado</h2>
+            <p class="challenge-sub">Accedé a las 6 modalidades interactivas de cualquier área sin necesidad de buscar portales.</p>
           </div>
           <button type="button" class="modal-close" id="btn-areas-close" aria-label="Cerrar mazos">×</button>
         </div>
@@ -433,11 +916,11 @@ function renderAreasModal(root, onClose) {
                   <button type="button" class="area-deck-card ${allDone ? 'complete' : ''}" data-area-name="${escapeHtml(area)}">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                       <strong style="font-size:0.9rem;color:#0f172a;">${escapeHtml(area)}</strong>
-                      <span>${allDone ? '✅' : ''}</span>
+                      <span>${allDone ? '✓' : ''}</span>
                     </div>
                     <div>
                       <div style="display:flex;justify-content:space-between;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:5px;">
-                        <span>${allDone ? '¡Completado!' : 'Abrir consignas'}</span>
+                        <span>${allDone ? 'Repasar' : 'Abrir desafíos'}</span>
                         <span class="mono-num">${doneCount}/${deck.length}</span>
                       </div>
                       <div class="progress-track">
@@ -467,23 +950,159 @@ function renderAreasModal(root, onClose) {
   });
 }
 
+function renderCollectionModal(root, onClose) {
+  const doneCount = getCompletedChallengeIdsForActiveStudent().length;
+  const lvInfo = computeGuardianProgress(state.save, doneCount);
+  const unlockedItems = new Set(state.save.collectionItems || []);
+  const unlockedCos = new Set(state.save.unlockedCosmetics || []);
+  const equipped = state.save.equippedCosmetics || { cape: 'cape_sky', wand: 'wand_gold', pet: 'pet_none' };
+
+  const visibleItems =
+    collectionCategory === 'all'
+      ? COLLECTION_ITEMS
+      : COLLECTION_ITEMS.filter((it) => it.category === collectionCategory);
+
+  const slots = [
+    { id: 'cape', label: 'Capa del Guardián' },
+    { id: 'wand', label: 'Brillo de la Varita' },
+    { id: 'pet', label: 'Mascota Acompañante' },
+  ];
+
+  root.innerHTML = `
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="col-title">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <div>
+            <div class="challenge-kicker">Progreso del Guardián · Nivel ${lvInfo.level}</div>
+            <h2 id="col-title" class="challenge-title">Mi Colección Mágica y Estilo</h2>
+            <p class="challenge-sub">${unlockedItems.size}/${COLLECTION_ITEMS.length} descubrimientos reunidos · ${state.save.openedChestIds.length}/6 cofres secretos abiertos</p>
+          </div>
+          <button type="button" class="modal-close" id="btn-col-close" aria-label="Cerrar colección">×</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="level-banner">
+            <div>
+              <strong>Nivel ${lvInfo.level} · ${escapeHtml(lvInfo.title)}</strong>
+              <p style="font-size:0.76rem;color:#475569;margin-top:2px;">${escapeHtml(lvInfo.description)}</p>
+            </div>
+            <div style="min-width:190px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-weight:800;color:#0369a1;margin-bottom:4px;">
+                <span class="mono-num">${lvInfo.xp} XP</span>
+                <span>${lvInfo.nextLevel ? `Siguiente: ${lvInfo.nextLevel.minXp} XP` : 'Nivel Máximo'}</span>
+              </div>
+              <div class="progress-track" style="height:8px;">
+                <div class="progress-fill" style="width:${lvInfo.pctToNext}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="collection-tabs">
+            <button type="button" class="filter-btn ${collectionTab === 'album' ? 'active-emerald' : ''}" data-col-tab="album">
+              Álbum de Mendoza (${unlockedItems.size}/${COLLECTION_ITEMS.length})
+            </button>
+            <button type="button" class="filter-btn ${collectionTab === 'cosmetics' ? 'active' : ''}" data-col-tab="cosmetics">
+              Cosméticos del Guardián
+            </button>
+          </div>
+
+          ${
+            collectionTab === 'album'
+              ? `
+                <div class="collection-tabs">
+                  <button type="button" class="filter-btn ${collectionCategory === 'all' ? 'active' : ''}" data-col-cat="all">Todos</button>
+                  ${COLLECTION_CATEGORIES.map(
+                    (cat) =>
+                      `<button type="button" class="filter-btn ${collectionCategory === cat.id ? 'active-emerald' : ''}" data-col-cat="${cat.id}">${escapeHtml(cat.label)}</button>`
+                  ).join('')}
+                </div>
+                <div class="collection-grid">
+                  ${visibleItems
+                    .map((it) => {
+                      const ok = unlockedItems.has(it.id);
+                      return `
+                        <article class="collection-card ${ok ? 'unlocked' : 'locked'}">
+                          <div class="collection-art">${renderCollectionSvg(it.icon, ok ? it.accent : '#94a3b8')}</div>
+                          <div class="collection-name">${ok ? escapeHtml(it.name) : 'Por descubrir'}</div>
+                          <p class="collection-desc">${ok ? escapeHtml(it.description) : escapeHtml(it.unlockRule)}</p>
+                          ${ok ? `<div class="collection-fact">${escapeHtml(it.fact)}</div>` : ''}
+                        </article>`;
+                    })
+                    .join('')}
+                </div>`
+              : `
+                <div class="cosmetics-section">
+                  <p style="font-size:0.78rem;color:#475569;">Los cosméticos cambian el aspecto de tu Guardián en el mundo 3D y no otorgan ventajas académicas.</p>
+                  ${slots
+                    .map((slot) => {
+                      const list = COSMETIC_ITEMS.filter((c) => c.slot === slot.id);
+                      return `
+                        <div>
+                          <div class="quest-section-title">${escapeHtml(slot.label)}</div>
+                          <div class="cosmetics-grid">
+                            ${list
+                              .map((item) => {
+                                const isUn = unlockedCos.has(item.id);
+                                const isEq = equipped[slot.id] === item.id;
+                                return `
+                                  <button type="button" class="cosmetic-btn ${isEq ? 'equipped' : ''}" data-cos-slot="${slot.id}" data-cos-id="${item.id}" ${isUn ? '' : 'disabled'}>
+                                    <span class="cosmetic-swatch" style="background:${item.css};"></span>
+                                    <div>
+                                      <div style="font-weight:800;font-size:0.82rem;color:#0f172a;">${escapeHtml(item.name)}</div>
+                                      <div style="font-size:0.7rem;color:#64748b;">${isEq ? 'Equipado' : isUn ? 'Disponible' : escapeHtml(item.unlockHint)}</div>
+                                    </div>
+                                  </button>`;
+                              })
+                              .join('')}
+                          </div>
+                        </div>`;
+                    })
+                    .join('')}
+                </div>`
+          }
+        </div>
+      </div>
+    </div>`;
+
+  root.querySelector('#btn-col-close')?.addEventListener('click', onClose);
+  root.querySelectorAll('[data-col-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      collectionTab = btn.getAttribute('data-col-tab');
+      renderCollectionModal(root, onClose);
+    });
+  });
+  root.querySelectorAll('[data-col-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      collectionCategory = btn.getAttribute('data-col-cat');
+      renderCollectionModal(root, onClose);
+    });
+  });
+  root.querySelectorAll('[data-cos-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      equipCosmetic(btn.getAttribute('data-cos-slot'), btn.getAttribute('data-cos-id'));
+      soundFx.connect();
+      renderCollectionModal(root, onClose);
+    });
+  });
+}
+
 function renderQuestsModal(root, onClose) {
   const doneCount = getCompletedChallengeIdsForActiveStudent().length;
+  const lvInfo = computeGuardianProgress(state.save, doneCount);
   const quests = evaluateQuests(state.save, doneCount);
   const mainQuests = quests.filter((q) => q.kind === 'main');
   const secQuests = quests.filter((q) => q.kind === 'secondary');
   const achs = evaluateAchievements(state.save, doneCount);
+  const worldStats = getWorldRestorationStats(state.save.completedPortalIds, PORTAL_NODES);
 
   const renderQ = (q) => `
     <div class="quest-card ${q.done ? 'completed' : ''}">
       <div class="quest-head">
         <div>
-          <div class="quest-name">${q.done ? '✅ ' : '🎯 '}${escapeHtml(q.title)}</div>
-          <p class="quest-desc">${escapeHtml(q.description)}</p>
+          <div class="quest-name">${q.done ? '✓ ' : ''}${escapeHtml(q.title)}</div>
+          <p class="quest-desc">${escapeHtml(q.description)} · <strong>${escapeHtml(q.npcName || '')}</strong> · ${escapeHtml(q.stateLabel)}</p>
         </div>
-        <span class="badge ${q.done ? 'badge-solid-emerald' : 'badge-amber'} mono-num">
-          +${q.rewardSparks} ✨
-        </span>
+        <span class="quest-reward mono-num">+${q.rewardSparks}</span>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
         <div class="progress-track" style="flex:1;">
@@ -498,20 +1117,56 @@ function renderQuestsModal(root, onClose) {
       <div class="modal-card modal-card-wide">
         <div class="modal-header">
           <div>
-            <h2 id="quests-title" class="challenge-title">🧭 Misiones y Logros del Guardián</h2>
-            <p class="challenge-sub">Las recompensas se otorgan una sola vez y quedan guardadas automáticamente.</p>
+            <div class="challenge-kicker">Nivel ${lvInfo.level} · ${escapeHtml(lvInfo.title)}</div>
+            <h2 id="quests-title" class="challenge-title">Historia, Misiones y Logros</h2>
+            <p class="challenge-sub">Corazón del Oasis: ${worldStats.pct}% restaurado (${worldStats.donePortals}/${worldStats.totalPortals} portales) · ${state.save.openedChestIds.length}/6 cofres</p>
           </div>
           <button type="button" class="modal-close" id="btn-quests-close" aria-label="Cerrar misiones">×</button>
         </div>
 
         <div class="modal-body">
+          ${
+            worldStats.allRestored
+              ? `<div class="celebration-box" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+                  <div>
+                    <strong>¡Completaste los 4 capítulos del Corazón del Oasis!</strong>
+                    <p class="celebration-meta">Tu Diploma de Guardián Mayor de Mendoza está listo para ver y descargar.</p>
+                  </div>
+                  <button type="button" class="btn btn-amber" id="btn-quests-finale">Abrir Diploma</button>
+                </div>`
+              : ''
+          }
+
+          <div>
+            <div class="quest-section-title">Crónica de las 4 Islas (Capítulos)</div>
+            <div class="chapters-grid">
+              ${ISLANDS.map((isl) => {
+                const ch = ISLAND_CHAPTERS[isl.id];
+                const lvl = getIslandRestorationLevel(isl.id, state.save.completedPortalIds, PORTAL_NODES);
+                const pct = Math.round((lvl / 3) * 100);
+                return `
+                  <div class="chapter-card ${lvl >= 3 ? 'restored' : ''}">
+                    <div class="chapter-kicker">${escapeHtml(ch.chapterTitle)} · ${escapeHtml(ch.elementSymbol)}</div>
+                    <div class="chapter-name">${escapeHtml(isl.name)}</div>
+                    <p class="chapter-stage">${escapeHtml(ch.restorationStages[lvl])}</p>
+                    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+                      <div class="progress-track" style="flex:1;height:6px;">
+                        <div class="progress-fill ${lvl >= 3 ? '' : 'progress-fill-amber'}" style="width:${pct}%"></div>
+                      </div>
+                      <span class="mono-num" style="font-size:0.72rem;font-weight:800;color:#334155;">${lvl}/3</span>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+
           <div>
             <div class="quest-section-title">Misiones Principales</div>
             <div class="quest-list">${mainQuests.map(renderQ).join('')}</div>
           </div>
 
           <div>
-            <div class="quest-section-title">Misiones Secundarias</div>
+            <div class="quest-section-title">Misiones Secundarias (Herbario y Cofres)</div>
             <div class="quest-list">${secQuests.map(renderQ).join('')}</div>
           </div>
 
@@ -522,7 +1177,7 @@ function renderQuestsModal(root, onClose) {
                 .map(
                   (a) => `
                 <div class="achievement-card ${a.unlocked ? 'unlocked' : ''}">
-                  <div style="font-size:1.35rem;">${a.icon}</div>
+                  <div style="font-size:1.3rem;">${a.icon}</div>
                   <div style="margin-top:4px;font-weight:800;font-size:0.84rem;color:#0f172a;">${escapeHtml(a.title)}</div>
                   <div style="margin-top:2px;font-size:0.72rem;color:#475569;">${escapeHtml(a.description)}</div>
                 </div>`
@@ -535,31 +1190,147 @@ function renderQuestsModal(root, onClose) {
     </div>`;
 
   root.querySelector('#btn-quests-close')?.addEventListener('click', onClose);
+  root.querySelector('#btn-quests-finale')?.addEventListener('click', () => {
+    state.activeModal = 'finale';
+    renderActiveModal(root, onClose);
+  });
 }
 
 function renderNpcModal(root, onClose) {
   const isl = state.activeNpcIsland;
+  const chap = ISLAND_CHAPTERS[isl.id];
+  const lvl = getIslandRestorationLevel(isl.id, state.save.completedPortalIds, PORTAL_NODES);
+  const line = chap?.npcLines?.[lvl] || isl.npcGreeting;
+  const stageText = chap?.restorationStages?.[lvl] || '';
+  const speechOk = isSpeechSupported();
+
   root.innerHTML = `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="npc-title">
       <div class="modal-card modal-card-sm">
         <div class="modal-header">
           <div>
-            <span class="badge badge-emerald">${escapeHtml(isl.npcRole)}</span>
-            <h2 id="npc-title" class="challenge-title" style="margin-top:6px;">${escapeHtml(isl.npcName)}</h2>
+            <div class="challenge-kicker">${escapeHtml(chap?.chapterTitle || isl.name)} · ${lvl}/3 portales</div>
+            <h2 id="npc-title" class="challenge-title" style="margin-top:4px;">${escapeHtml(isl.npcName)}</h2>
+            <p class="challenge-sub">${escapeHtml(isl.npcRole)}</p>
           </div>
-          <button type="button" class="modal-close" id="btn-npc-close" aria-label="Cerrar diálogo">×</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${speechOk ? `<button type="button" class="tts-btn" id="btn-npc-tts">🔊</button>` : ''}
+            <button type="button" class="modal-close" id="btn-npc-close" aria-label="Cerrar diálogo">×</button>
+          </div>
         </div>
         <div class="modal-body">
           <div class="challenge-story" style="background:#f0f9ff;border-color:#bae6fd;">
-            “${escapeHtml(isl.npcGreeting)}”
+            “${escapeHtml(line)}”
           </div>
+          ${
+            isl.id === 'desierto_secano'
+              ? `<p style="font-size:0.78rem;background:#fffbeb;border:1px solid #fde68a;color:#78350f;padding:8px 10px;border-radius:10px;">
+                  <strong>Encargo del Herbario:</strong> Abrí los cofres y completá el álbum <em>Mi Colección Mágica</em> con 3 especies de flora nativa.
+                </p>`
+              : ''
+          }
+          ${
+            stageText
+              ? `<p style="font-size:0.78rem;font-weight:700;color:#047857;">Estado de la isla: ${escapeHtml(stageText)}</p>`
+              : ''
+          }
           <div style="display:flex;justify-content:flex-end;">
-            <button type="button" class="btn btn-primary" id="btn-npc-ok">¡Gracias, seguir explorando!</button>
+            <button type="button" class="btn btn-primary" id="btn-npc-ok">Seguir explorando</button>
           </div>
         </div>
       </div>
     </div>`;
 
+  root.querySelector('#btn-npc-tts')?.addEventListener('click', () => speakText(line));
   root.querySelector('#btn-npc-close')?.addEventListener('click', onClose);
   root.querySelector('#btn-npc-ok')?.addEventListener('click', onClose);
+}
+
+function renderFinaleModal(root, onClose) {
+  const name = getStudentDisplayName();
+  const grade = Number(state.save.profile.grade);
+  const schoolRoom = state.save.profile.schoolRoom || 'Escuela Mendocina';
+  const doneChallenges = getCompletedChallengeIdsForActiveStudent().length;
+  const worldStats = getWorldRestorationStats(state.save.completedPortalIds, PORTAL_NODES);
+  const dateLabel = new Date().toLocaleDateString('es-AR');
+
+  root.innerHTML = `
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="finale-title">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <div>
+            <div class="challenge-kicker">Reconocimiento final · Corazón del Oasis</div>
+            <h2 id="finale-title" class="challenge-title">Guardián Mayor del Oasis Mágico</h2>
+          </div>
+          <button type="button" class="modal-close" id="btn-finale-close" aria-label="Cerrar diploma">×</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="diploma-preview">
+            <div class="diploma-kicker">Diploma de Honor · Mendoza</div>
+            <div class="diploma-name">${escapeHtml(name)}</div>
+            <p class="diploma-sub">${grade}° Grado · ${escapeHtml(schoolRoom)}</p>
+            <p class="diploma-body">
+              Por reconstruir el Corazón del Oasis y devolverle el agua, el crecimiento y la luz a las
+              cuatro islas flotantes de Mendoza mediante curiosidad, saberes y colaboración.
+            </p>
+            <div class="diploma-stats">
+              <div>
+                <strong class="mono-num">${worldStats.restoredIslands.length}/4</strong>
+                <span>Islas restauradas</span>
+              </div>
+              <div>
+                <strong class="mono-num">${doneChallenges}</strong>
+                <span>Desafíos logrados</span>
+              </div>
+              <div>
+                <strong class="mono-num">${state.save.sparks}</strong>
+                <span>Chispas de Saber</span>
+              </div>
+              <div>
+                <strong>${state.save.coopUsedOnce ? 'Equipo 2P' : 'Individual'}</strong>
+                <span>Modalidad</span>
+              </div>
+            </div>
+            <div class="diploma-seals">
+              ${ISLANDS.map((isl) => {
+                const ch = ISLAND_CHAPTERS[isl.id];
+                const ok = worldStats.restoredIslands.includes(isl.id);
+                return `<span class="seal-item ${ok ? 'ok' : ''}">${ok ? '✓ ' : ''}${escapeHtml(ch.restorationSeal)}</span>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;">
+            <span style="font-size:0.78rem;color:#64748b;">Podés descargar tu diploma o seguir explorando y completando tu colección.</span>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-amber" id="btn-download-diploma">Descargar Diploma (SVG)</button>
+              <button type="button" class="btn btn-primary" id="btn-finale-continue">Seguir explorando</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  root.querySelector('#btn-finale-close')?.addEventListener('click', onClose);
+  root.querySelector('#btn-finale-continue')?.addEventListener('click', onClose);
+  root.querySelector('#btn-download-diploma')?.addEventListener('click', () => {
+    const svg = buildDiplomaSvg({
+      studentName: name,
+      schoolRoom,
+      grade,
+      sparks: state.save.sparks,
+      doneChallenges,
+      restoredCount: worldStats.restoredIslands.length,
+      coopUsed: state.save.coopUsedOnce,
+      dateLabel,
+    });
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `diploma_guardian_oasis_${new Date().toISOString().slice(0, 10)}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
 }

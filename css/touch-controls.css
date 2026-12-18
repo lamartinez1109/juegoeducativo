@@ -1,0 +1,142 @@
+/* Controles táctiles virtuales y banner de tutorial interactivo */
+.touch-controls-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+}
+
+.touch-layer {
+  position: absolute;
+  inset: auto 16px 118px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.touch-stick-zone {
+  width: 112px;
+  height: 112px;
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+.touch-stick-base {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  display: grid;
+  place-items: center;
+}
+
+.touch-stick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+}
+
+.touch-action-pad {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+}
+
+.touch-btn span {
+  font-size: 0.62rem;
+  margin-top: 2px;
+  font-weight: 700;
+}
+
+.touch-btn-jump {
+  background: rgba(5, 150, 105, 0.9);
+}
+
+.touch-btn-interact {
+  background: rgba(2, 132, 199, 0.9);
+}
+
+.touch-btn-wand {
+  background: rgba(217, 119, 6, 0.92);
+}
+
+/* Tarjeta de tutorial interactivo paso a paso (no bloquea el juego) */
+.tutorial-toast-card {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 32px));
+  background: rgba(255, 255, 255, 0.97);
+  border: 2px solid #0ea5e9;
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.35);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tutorial-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #0284c7;
+}
+
+.tutorial-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.tutorial-text {
+  font-size: 0.8rem;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.tutorial-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .touch-layer {
+    bottom: 132px;
+  }
+}

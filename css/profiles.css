@@ -1,0 +1,113 @@
+/* Selector multi-perfil para Chromebooks compartidas */
+.profiles-panel {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.25);
+}
+
+.profiles-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.profiles-head h2 {
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.profiles-head p {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.profiles-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.profile-chip-card {
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+  text-align: left;
+}
+
+.profile-chip-card:hover {
+  border-color: #38bdf8;
+  background: #f0f9ff;
+}
+
+.profile-chip-card.active {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+
+.profile-chip-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-chip-name {
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.profile-chip-meta {
+  font-size: 0.72rem;
+  color: #475569;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-chip-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.new-profile-bar {
+  display: grid;
+  grid-template-columns: 1.2fr 1.1fr 0.7fr auto;
+  gap: 8px;
+  align-items: end;
+  padding: 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 14px;
+}
+
+@media (max-width: 780px) {
+  .new-profile-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.migration-note {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}

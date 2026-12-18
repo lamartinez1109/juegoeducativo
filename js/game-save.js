@@ -1,6 +1,23 @@
 /**
- * Escape seguro para evitar inyección HTML al construir vistas con DOM nativo.
+ * Guardado y recuperación segura del progreso local (LocalStorage) — Esquema 2.0.
+ * Soporta múltiples perfiles independientes para Chromebooks compartidas y
+ * migración controlada desde v1.1 (`schemaVersion: 2`) con copia de respaldo.
  */
+import {
+  buildProfileSummary,
+  createNewProfile,
+  generateProfileId,
+  loadGlobalSettings,
+  loadProfileSaveRaw,
+  loadProfilesIndex,
+  removeProfileById,
+  runLegacyMigrationIfNeeded,
+  saveGlobalSettings,
+  saveProfileSaveRaw,
+  saveProfilesIndex,
+  syncProfileSummaryInIndex,
+} from './profiles/profile-manager.js';
+
 export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -10,14 +27,8 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Guardado y recuperación segura del progreso local (LocalStorage).
- * Incluye manejo de errores si el navegador escolar bloquea almacenamiento
- * y exportación/importación de copia de respaldo en JSON.
- */
-
 export const SAVE_STORAGE_KEY = 'guardianes_oasis_save_v2';
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 
 export function createDefaultInventory() {
   return {
@@ -28,17 +39,27 @@ export function createDefaultInventory() {
   };
 }
 
-export function createDefaultSaveData(profile = null) {
+export function createDefaultSaveData(profile = null, profileId = null) {
+  const grade = [1, 2, 3, 4, 5, 6, 7].includes(Number(profile?.grade))
+    ? Number(profile.grade)
+    : 1;
+  const cycle = grade <= 3 ? 1 : grade <= 5 ? 2 : 3;
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
+    profileId: profileId || generateProfileId(),
     savedAt: null,
-    profile: profile || {
-      studentName: '',
-      schoolRoom: '1° A · Escuela Mendocina',
-      cycle: 1,
-      grade: 1,
+    profile: {
+      studentName: typeof profile?.studentName === 'string' ? profile.studentName : '',
+      schoolRoom:
+        typeof profile?.schoolRoom === 'string' && profile.schoolRoom.trim()
+          ? profile.schoolRoom
+          : `${grade}° A · Escuela Mendocina`,
+      cycle,
+      grade,
     },
     sparks: 0,
+    playerLevel: 1,
+    experiencePoints: 0,
     inventory: createDefaultInventory(),
     craftedTools: [],
     collectedElementIds: [],
@@ -47,9 +68,24 @@ export function createDefaultSaveData(profile = null) {
     visitedIslands: ['oasis_esmeralda'],
     awardedRewardKeys: [],
     claimedQuestIds: [],
+    completedMissions: [],
+    activeMissionId: 'q_main_collect_2',
     unlockedAchievementIds: [],
+    unlockedCosmetics: ['cape_sky', 'wand_gold', 'pet_none'],
+    equippedCosmetics: { cape: 'cape_sky', wand: 'wand_gold', pet: 'pet_none' },
+    openedChestIds: [],
+    collectionItems: ['col_alamo'],
+    restoredSanctuaries: [],
+    restoredIslandIds: [],
+    grandFinaleClaimed: false,
     coopUsedOnce: false,
     npcTalkedIds: [],
+    tutorialCompleted: false,
+    accessibilitySettings: {
+      ttsEnabled: false,
+      touchMode: 'auto',
+      highContrast: false,
+    },
     lastIslandId: 'oasis_esmeralda',
   };
 }
@@ -66,7 +102,11 @@ export function isStorageAvailable() {
 }
 
 export function sanitizeSaveData(raw) {
-  const base = createDefaultSaveData();
+  const fallbackId =
+    raw && typeof raw.profileId === 'string' && raw.profileId.trim()
+      ? raw.profileId.trim()
+      : generateProfileId();
+  const base = createDefaultSaveData(null, fallbackId);
   if (!raw || typeof raw !== 'object') return base;
 
   const profile = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
@@ -79,19 +119,49 @@ export function sanitizeSaveData(raw) {
   const uniqueStrings = (arr) =>
     Array.isArray(arr) ? Array.from(new Set(arr.filter((x) => typeof x === 'string'))) : [];
 
+  const restoredIslandIds = uniqueStrings(raw.restoredIslandIds);
+  const restoredSanctuaries = uniqueStrings(raw.restoredSanctuaries);
+  const mergedSanctuaries = Array.from(new Set([...restoredIslandIds, ...restoredSanctuaries]));
+
+  const claimedQuestIds = uniqueStrings(raw.claimedQuestIds);
+  const completedMissions = uniqueStrings(raw.completedMissions);
+  const mergedMissions = Array.from(new Set([...claimedQuestIds, ...completedMissions]));
+
+  const accRaw =
+    raw.accessibilitySettings && typeof raw.accessibilitySettings === 'object'
+      ? raw.accessibilitySettings
+      : {};
+  const eqRaw =
+    raw.equippedCosmetics && typeof raw.equippedCosmetics === 'object'
+      ? raw.equippedCosmetics
+      : {};
+  const unlockedCosmetics = uniqueStrings([
+    'cape_sky',
+    'wand_gold',
+    'pet_none',
+    ...(Array.isArray(raw.unlockedCosmetics) ? raw.unlockedCosmetics : []),
+  ]);
+  const collectionItems = uniqueStrings([
+    'col_alamo',
+    ...(Array.isArray(raw.collectionItems) ? raw.collectionItems : []),
+  ]);
+
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
+    profileId: fallbackId,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : null,
     profile: {
       studentName: typeof profile.studentName === 'string' ? profile.studentName : '',
       schoolRoom:
         typeof profile.schoolRoom === 'string' && profile.schoolRoom.trim()
           ? profile.schoolRoom
-          : '1° A · Escuela Mendocina',
+          : `${grade}° A · Escuela Mendocina`,
       cycle,
       grade,
     },
     sparks: Math.max(0, Number(raw.sparks) || 0),
+    playerLevel: Math.min(5, Math.max(1, Number(raw.playerLevel) || 1)),
+    experiencePoints: Math.max(0, Number(raw.experiencePoints) || 0),
     inventory: {
       agua_deshielo: Math.max(0, Number(invRaw.agua_deshielo) || 0),
       cristal_solar: Math.max(0, Number(invRaw.cristal_solar) || 0),
@@ -106,46 +176,97 @@ export function sanitizeSaveData(raw) {
       ? uniqueStrings(raw.visitedIslands)
       : ['oasis_esmeralda'],
     awardedRewardKeys: uniqueStrings(raw.awardedRewardKeys),
-    claimedQuestIds: uniqueStrings(raw.claimedQuestIds),
+    claimedQuestIds: mergedMissions,
+    completedMissions: mergedMissions,
+    activeMissionId:
+      typeof raw.activeMissionId === 'string' ? raw.activeMissionId : 'q_main_collect_2',
     unlockedAchievementIds: uniqueStrings(raw.unlockedAchievementIds),
+    unlockedCosmetics,
+    equippedCosmetics: {
+      cape:
+        typeof eqRaw.cape === 'string' && unlockedCosmetics.includes(eqRaw.cape)
+          ? eqRaw.cape
+          : 'cape_sky',
+      wand:
+        typeof eqRaw.wand === 'string' && unlockedCosmetics.includes(eqRaw.wand)
+          ? eqRaw.wand
+          : 'wand_gold',
+      pet:
+        typeof eqRaw.pet === 'string' && unlockedCosmetics.includes(eqRaw.pet)
+          ? eqRaw.pet
+          : 'pet_none',
+    },
+    openedChestIds: uniqueStrings(raw.openedChestIds),
+    collectionItems,
+    restoredSanctuaries: mergedSanctuaries,
+    restoredIslandIds: mergedSanctuaries,
+    grandFinaleClaimed: Boolean(raw.grandFinaleClaimed),
     coopUsedOnce: Boolean(raw.coopUsedOnce),
     npcTalkedIds: uniqueStrings(raw.npcTalkedIds),
+    tutorialCompleted: Boolean(raw.tutorialCompleted),
+    accessibilitySettings: {
+      ttsEnabled: Boolean(accRaw.ttsEnabled),
+      touchMode: ['auto', 'on', 'off'].includes(accRaw.touchMode) ? accRaw.touchMode : 'auto',
+      highContrast: Boolean(accRaw.highContrast),
+    },
     lastIslandId: typeof raw.lastIslandId === 'string' ? raw.lastIslandId : 'oasis_esmeralda',
   };
 }
 
+export function hasAdventureProgress(data) {
+  if (!data) return false;
+  return (
+    data.sparks > 0 ||
+    data.collectedElementIds.length > 0 ||
+    data.collectedSparkIds.length > 0 ||
+    data.completedPortalIds.length > 0 ||
+    data.craftedTools.length > 0 ||
+    data.openedChestIds.length > 0
+  );
+}
+
 export function loadSavedGame() {
   if (!isStorageAvailable()) {
-    return { data: createDefaultSaveData(), hasExisting: false, storageOk: false };
+    const data = createDefaultSaveData();
+    return {
+      data,
+      hasExisting: false,
+      storageOk: false,
+      profiles: [buildProfileSummary(data)],
+      migrated: false,
+      globalSettings: { ttsEnabled: false, touchMode: 'auto', highContrast: false },
+    };
   }
+
   try {
-    const raw = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) {
-      // Compatibilidad: recuperar perfil previo si existe de la versión 1.0
-      let legacyProfile = null;
-      try {
-        const legacy = localStorage.getItem('guardianes_oasis_profile_v1');
-        if (legacy) legacyProfile = JSON.parse(legacy);
-      } catch {
-        legacyProfile = null;
-      }
-      return {
-        data: createDefaultSaveData(legacyProfile),
-        hasExisting: false,
-        storageOk: true,
-      };
+    const { index, migrated, migratedSave } = runLegacyMigrationIfNeeded(
+      sanitizeSaveData,
+      createDefaultSaveData
+    );
+    const activeId = index.activeProfileId || index.profiles[0]?.id;
+    const raw = migratedSave || loadProfileSaveRaw(activeId);
+    const data = raw ? sanitizeSaveData(raw) : createDefaultSaveData(null, activeId);
+    if (!raw && activeId) {
+      saveProfileSaveRaw(activeId, data);
     }
-    const parsed = JSON.parse(raw);
-    const data = sanitizeSaveData(parsed);
-    const hasProgress =
-      data.sparks > 0 ||
-      data.collectedElementIds.length > 0 ||
-      data.collectedSparkIds.length > 0 ||
-      data.completedPortalIds.length > 0 ||
-      data.craftedTools.length > 0;
-    return { data, hasExisting: hasProgress, storageOk: true };
+    return {
+      data,
+      hasExisting: hasAdventureProgress(data),
+      storageOk: true,
+      profiles: loadProfilesIndex().profiles,
+      migrated,
+      globalSettings: loadGlobalSettings(),
+    };
   } catch {
-    return { data: createDefaultSaveData(), hasExisting: false, storageOk: true };
+    const data = createDefaultSaveData();
+    return {
+      data,
+      hasExisting: false,
+      storageOk: true,
+      profiles: [buildProfileSummary(data)],
+      migrated: false,
+      globalSettings: loadGlobalSettings(),
+    };
   }
 }
 
@@ -157,14 +278,25 @@ export function persistSavedGame(saveData) {
       schemaVersion: SAVE_SCHEMA_VERSION,
       savedAt: new Date().toISOString(),
     };
-    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
-    return true;
+    const ok = saveProfileSaveRaw(payload.profileId, payload);
+    if (ok) syncProfileSummaryInIndex(payload);
+    return ok;
   } catch {
     return false;
   }
 }
 
-export function clearSavedGame() {
+export function clearSavedGame(profileId = null) {
+  if (profileId) {
+    try {
+      const next = createDefaultSaveData(null, profileId);
+      saveProfileSaveRaw(profileId, next);
+      syncProfileSummaryInIndex(next);
+    } catch {
+      // Ignore
+    }
+    return;
+  }
   try {
     localStorage.removeItem(SAVE_STORAGE_KEY);
   } catch {
@@ -172,10 +304,53 @@ export function clearSavedGame() {
   }
 }
 
+export function switchActiveProfile(profileId) {
+  const index = loadProfilesIndex();
+  if (!index.profiles.some((p) => p.id === profileId)) return null;
+  const raw = loadProfileSaveRaw(profileId);
+  const data = raw ? sanitizeSaveData({ ...raw, profileId }) : createDefaultSaveData(null, profileId);
+  saveProfilesIndex({ ...index, activeProfileId: profileId });
+  return { data, profiles: loadProfilesIndex().profiles, hasExisting: hasAdventureProgress(data) };
+}
+
+export function addStudentProfile(profilePatch) {
+  const created = createNewProfile(profilePatch, createDefaultSaveData);
+  return {
+    data: created.saveData,
+    profiles: created.index.profiles,
+    hasExisting: false,
+  };
+}
+
+export function deleteStudentProfile(profileId) {
+  let index = removeProfileById(profileId);
+  if (index.profiles.length === 0) {
+    const fresh = createNewProfile({ grade: 1, studentName: '' }, createDefaultSaveData);
+    return {
+      data: fresh.saveData,
+      profiles: fresh.index.profiles,
+      hasExisting: false,
+    };
+  }
+  const nextId = index.activeProfileId || index.profiles[0].id;
+  const raw = loadProfileSaveRaw(nextId);
+  const data = raw ? sanitizeSaveData({ ...raw, profileId: nextId }) : createDefaultSaveData(null, nextId);
+  return {
+    data,
+    profiles: index.profiles,
+    hasExisting: hasAdventureProgress(data),
+  };
+}
+
+export function persistGlobalSettings(settings) {
+  return saveGlobalSettings(settings);
+}
+
 export function exportProgressBackupJson(saveData, events) {
   const payload = {
     app: 'Guardianes del Oasis Mágico',
-    version: '1.1',
+    version: '2.0',
+    schemaVersion: SAVE_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     saveData,
     events: Array.isArray(events) ? events : [],

@@ -15,14 +15,25 @@ import {
   getIslandAt,
   isOnUnlockedBridge,
 } from './world-config.js';
+import { SECRET_CHESTS } from './collectibles/chest-manager.js';
+import { getEquippedCosmeticColors } from './progression.js';
 import {
   createAmbientWorldDecor,
   createBridgeGroup,
+  createCompanionPet,
   createElementOrb,
   createFloatingIslandGroup,
+  createGrandSkyCrown,
   createGuardianAvatar,
+  createMendozaTree,
+  createMissionArrow,
   createNpcMentor,
+  createOasisHeart,
+  createPathLantern,
   createPortalArch,
+  createReactiveFountain,
+  createSanctuaryBeacon,
+  createSecretChest,
   createSparkStar,
 } from './world-models.js';
 import { createProceduralTextures } from './world-textures.js';
@@ -47,6 +58,8 @@ export class World3DEngine {
     this.lastReportX = 10.0;
     this.lastReportZ = 29.5;
     this.lastReportCoop = false;
+    this.touchMove = { x: 0, y: 0 };
+    this.reportedMoveOnce = false;
 
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
@@ -126,6 +139,7 @@ export class World3DEngine {
 
     const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x92400e, 0.85);
     scene.add(hemi);
+    this.hemiLight = hemi;
 
     const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
     keyLight.position.set(28, 34, 28);
@@ -143,6 +157,7 @@ export class World3DEngine {
     keyLight.shadow.bias = -0.0005;
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
+    this.keyLight = keyLight;
 
     const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.55);
     rimLight.position.set(-14, 14, -14);
@@ -181,7 +196,67 @@ export class World3DEngine {
       return { isl, group: grp };
     });
 
-    // 12 Portales curriculares
+    // Elementos reactivos por isla (fuente de agua, faro santuario, árboles que crecen)
+    const accentHexMap = {
+      oasis_esmeralda: 0x0ea5e9,
+      diques_flotantes: 0xf59e0b,
+      desierto_secano: 0x10b981,
+      cordillera_cristal: 0x22d3ee,
+    };
+    const treeVariantMap = {
+      oasis_esmeralda: 'alamo',
+      diques_flotantes: 'alamo',
+      desierto_secano: 'algarrobo',
+      cordillera_cristal: 'jarilla',
+    };
+    this.restorationMap = new Map();
+    for (const isl of ISLANDS) {
+      const cx = isl.x + isl.width * 0.5;
+      const cz = isl.y + isl.height * 0.5;
+      const hex = accentHexMap[isl.id] || 0x0ea5e9;
+
+      const fountain = createReactiveFountain(hex);
+      fountain.position.set(cx - 2.6, 0, cz + 1.8);
+      scene.add(fountain);
+
+      const beacon = createSanctuaryBeacon(hex);
+      beacon.position.set(cx + 2.8, 0, cz - 2.2);
+      scene.add(beacon);
+
+      const saplingOffsets = [
+        [-4.2, -3.2],
+        [4.2, -3.0],
+        [-4.4, 3.6],
+        [4.3, 3.2],
+      ];
+      const saplings = saplingOffsets.map(([ox, oz], idx) => {
+        const variant = idx === 3 ? 'jarilla' : treeVariantMap[isl.id] || 'alamo';
+        const tree = createMendozaTree(variant, textures.contactShadow);
+        tree.position.set(cx + ox, 0, cz + oz);
+        tree.scale.setScalar(0.18);
+        scene.add(tree);
+        return tree;
+      });
+
+      this.restorationMap.set(isl.id, { isl, fountain, beacon, saplings, hex, level: 0 });
+    }
+
+    // Corazón del Oasis (monumento central) y Gran Corona del Oasis
+    this.oasisHeart = createOasisHeart();
+    scene.add(this.oasisHeart);
+    this.grandSkyCrown = createGrandSkyCrown();
+    scene.add(this.grandSkyCrown);
+
+    // 6 Cofres secretos distribuidos por el archipiélago
+    this.chestMap = new Map();
+    for (const ch of SECRET_CHESTS) {
+      const grp = createSecretChest(ch.color);
+      grp.position.set(ch.x, 0, ch.y);
+      scene.add(grp);
+      this.chestMap.set(ch.id, { chest: ch, group: grp });
+    }
+
+    // 12 Portales curriculares + faroles de sendero vinculados a cada portal
     this.portalMap = new Map();
     this.clickablePortals = [];
     for (const node of PORTAL_NODES) {
@@ -197,7 +272,19 @@ export class World3DEngine {
       pg.add(hitBox);
       this.clickablePortals.push(hitBox);
       scene.add(pg);
-      this.portalMap.set(node.id, { node, group: pg });
+
+      const isl = ISLANDS.find((i) => i.id === node.island);
+      const icx = isl ? isl.x + isl.width * 0.5 : node.x;
+      const icz = isl ? isl.y + isl.height * 0.5 : node.y;
+      const lantern = createPathLantern();
+      lantern.position.set(
+        node.x + (icx - node.x) * 0.34,
+        0,
+        node.y + (icz - node.y) * 0.34
+      );
+      scene.add(lantern);
+
+      this.portalMap.set(node.id, { node, group: pg, lantern });
     }
 
     // Recolectables elementales
@@ -229,6 +316,10 @@ export class World3DEngine {
     const p1Mesh = createGuardianAvatar(0x0284c7, 0x38bdf8, 0xfbbf24, textures.contactShadow);
     p1Mesh.position.set(startX, 0, startZ);
     scene.add(p1Mesh);
+    this.companionPet = createCompanionPet(0x38bdf8);
+    scene.add(this.companionPet);
+    this.missionArrow = createMissionArrow();
+    p1Mesh.add(this.missionArrow);
     this.p1 = {
       x: startX, y: 0, z: startZ, vx: 0, vy: 0, vz: 0,
       yaw: 0, walkPhase: 0, lastSafeX: startX, lastSafeY: startZ,
@@ -286,6 +377,18 @@ export class World3DEngine {
     }
   }
 
+  triggerRestorationBurst(islandId, isFullIsland = false) {
+    const rest = this.restorationMap?.get(islandId);
+    if (!rest) return;
+    const fPos = rest.fountain.position;
+    this.spawnBurst(fPos.x, 1.4, fPos.z, 0x38bdf8);
+    if (isFullIsland) {
+      const bPos = rest.beacon.position;
+      this.spawnBurst(bPos.x, 2.0, bPos.z, 0xfbbf24);
+      this.spawnBurst(bPos.x, 2.8, bPos.z, rest.hex);
+    }
+  }
+
   triggerRescue() {
     const p1 = this.p1;
     p1.x = p1.lastSafeX;
@@ -305,11 +408,17 @@ export class World3DEngine {
     this.callbacks.onToast?.('¡Rescate mágico! Volviste a tierra firme sobre la brisa andina.');
   }
 
+  setTouchMoveVector(x, y) {
+    this.touchMove.x = Number(x) || 0;
+    this.touchMove.y = Number(y) || 0;
+  }
+
   triggerJump() {
     if (this.callbacks.getSnapshot().paused) return;
     if (this.p1.y <= 0.03) {
       this.p1.vz = 6.2;
       soundFx.jump();
+      this.callbacks.onJumped?.();
     }
   }
 
@@ -563,11 +672,16 @@ export class World3DEngine {
     p2.mesh.visible = snap.coopActive;
 
     if (!snap.paused) {
-      let ix1 = (this.keys['KeyD'] ? 1 : 0) - (this.keys['KeyA'] ? 1 : 0);
-      let iz1 = (this.keys['KeyS'] ? 1 : 0) - (this.keys['KeyW'] ? 1 : 0);
+      let ix1 = (this.keys['KeyD'] ? 1 : 0) - (this.keys['KeyA'] ? 1 : 0) + this.touchMove.x;
+      let iz1 = (this.keys['KeyS'] ? 1 : 0) - (this.keys['KeyW'] ? 1 : 0) + this.touchMove.y;
       if (!snap.coopActive) {
         ix1 += (this.keys['ArrowRight'] ? 1 : 0) - (this.keys['ArrowLeft'] ? 1 : 0);
         iz1 += (this.keys['ArrowDown'] ? 1 : 0) - (this.keys['ArrowUp'] ? 1 : 0);
+      }
+
+      if (!this.reportedMoveOnce && Math.hypot(ix1, iz1) > 0.25) {
+        this.reportedMoveOnce = true;
+        this.callbacks.onMoved?.();
       }
 
       if (ix1 === 0 && iz1 === 0 && this.clickTarget) {
@@ -639,6 +753,21 @@ export class World3DEngine {
           }
         }
       }
+
+      // Cofres secretos (se abren al acercarse)
+      const openedIds = Array.isArray(snap.openedChestIds) ? snap.openedChestIds : [];
+      for (const ch of SECRET_CHESTS) {
+        if (openedIds.includes(ch.id)) continue;
+        for (const act of actors) {
+          if (Math.hypot(act.x - ch.x, act.z - ch.y) < 1.35) {
+            soundFx.restoreIsland();
+            this.callbacks.onOpenChest?.(ch);
+            this.spawnBurst(ch.x, 0.9, ch.y, ch.color);
+            this.spawnBurst(ch.x, 1.3, ch.y, 0xfbbf24);
+            break;
+          }
+        }
+      }
     }
 
     // Aviso de portal cercano
@@ -654,9 +783,211 @@ export class World3DEngine {
       this.callbacks.onNearbyPortal?.(nearLabel);
     }
 
-    // Animaciones del mundo
+    // Animaciones reactivas del mundo según portales completados
+    let totalDonePortals = 0;
+    let restoredIslandsCount = 0;
+    for (const isl of ISLANDS) {
+      const islPortals = PORTAL_NODES.filter((n) => n.island === isl.id);
+      const islDone = islPortals.filter((n) => snap.completedPortalIds.includes(n.id)).length;
+      totalDonePortals += islDone;
+      if (islDone >= 3) restoredIslandsCount += 1;
+
+      const rest = this.restorationMap.get(isl.id);
+      if (rest) {
+        rest.level = islDone;
+        // 1. Fuente de agua (se activa desde el 1° portal resuelto en la isla)
+        const fud = rest.fountain.userData;
+        const fActive = islDone >= 1;
+        const targetColScaleY = fActive ? 0.58 + islDone * 0.16 + Math.sin(this.elapsed * 5.2) * 0.08 : 0.01;
+        const targetColScaleXZ = fActive ? 0.8 + islDone * 0.12 : 0.01;
+        fud.waterCol.scale.y = THREE.MathUtils.damp(fud.waterCol.scale.y, targetColScaleY, 6, dt);
+        fud.waterCol.scale.x = THREE.MathUtils.damp(fud.waterCol.scale.x, targetColScaleXZ, 6, dt);
+        fud.waterCol.scale.z = fud.waterCol.scale.x;
+        fud.basinWaterMat.opacity = THREE.MathUtils.damp(
+          fud.basinWaterMat.opacity,
+          fActive ? 0.88 : 0.25,
+          4,
+          dt
+        );
+        fud.basinWaterMat.emissiveIntensity = THREE.MathUtils.damp(
+          fud.basinWaterMat.emissiveIntensity,
+          fActive ? 0.45 + islDone * 0.1 : 0.04,
+          4,
+          dt
+        );
+        const rippleCycle = (this.elapsed * 1.15 + isl.x * 0.1) % 1;
+        fud.ripple.scale.setScalar(fActive ? 0.65 + rippleCycle * 1.65 : 0.01);
+        fud.ripple.material.opacity = fActive ? (1 - rippleCycle) * 0.65 : 0;
+        for (let di = 0; di < fud.droplets.length; di++) {
+          const drop = fud.droplets[di];
+          drop.visible = fActive;
+          if (fActive) {
+            const phase = (this.elapsed * 1.45 + di / fud.droplets.length) % 1;
+            const ang = (di / fud.droplets.length) * Math.PI * 2 + this.elapsed * 0.7;
+            const r = phase * 0.82;
+            drop.position.set(
+              Math.cos(ang) * r,
+              1.15 + Math.sin(phase * Math.PI) * (0.65 + islDone * 0.12) - phase * 0.65,
+              Math.sin(ang) * r
+            );
+          }
+        }
+
+        // 2. Árboles que crecen con los aprendizajes
+        rest.saplings.forEach((tree, idx) => {
+          let targetScale = 0.18;
+          if (islDone >= 3) targetScale = 1.12;
+          else if (islDone === 2) targetScale = idx < 3 ? 0.96 : 0.72;
+          else if (islDone === 1) targetScale = idx === 0 ? 0.82 : 0.36;
+          const s = THREE.MathUtils.damp(tree.scale.x, targetScale, 3.8, dt);
+          tree.scale.setScalar(s);
+        });
+
+        // 3. Faro Santuario (se enciende al restaurar los 3 portales de la isla)
+        const bud = rest.beacon.userData;
+        const bFull = islDone >= 3;
+        bud.coreMat.emissiveIntensity = THREE.MathUtils.damp(
+          bud.coreMat.emissiveIntensity,
+          bFull ? 1.1 : islDone * 0.22,
+          4,
+          dt
+        );
+        bud.coreMat.color.setHex(bFull ? rest.hex : islDone > 0 ? 0xfde68a : 0x94a3b8);
+        bud.ringMat.emissiveIntensity = THREE.MathUtils.damp(
+          bud.ringMat.emissiveIntensity,
+          bFull ? 0.95 : 0.08,
+          4,
+          dt
+        );
+        bud.beamMat.opacity = THREE.MathUtils.damp(
+          bud.beamMat.opacity,
+          bFull ? 0.24 + Math.sin(this.elapsed * 2.5) * 0.05 : 0.0,
+          3.5,
+          dt
+        );
+        bud.crystal.rotation.y += dt * (bFull ? 2.4 : 0.6 + islDone * 0.3);
+        bud.crystal.position.y = 1.25 + (bFull ? 0.22 : 0) + Math.sin(this.elapsed * 2.2 + isl.y) * 0.1;
+        bud.ring.rotation.z += dt * (bFull ? 1.8 : 0.25);
+      }
+    }
+
+    // Luz general y atmósfera evolucionan con la vitalidad del Oasis
+    const totalRatio = PORTAL_NODES.length > 0 ? totalDonePortals / PORTAL_NODES.length : 0;
+    if (this.hemiLight) {
+      this.hemiLight.intensity = THREE.MathUtils.damp(this.hemiLight.intensity, 0.78 + totalRatio * 0.32, 2.5, dt);
+    }
+    if (this.keyLight) {
+      this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, 1.38 + totalRatio * 0.4, 2.5, dt);
+    }
+
+    // Corazón del Oasis (4 fragmentos se iluminan con cada santuario restaurado)
+    if (this.oasisHeart) {
+      const hud = this.oasisHeart.userData;
+      this.oasisHeart.position.y = 5.2 + Math.sin(this.elapsed * 1.6) * 0.25;
+      this.oasisHeart.rotation.y += dt * (0.35 + restoredIslandsCount * 0.18);
+      hud.coreMat.emissiveIntensity = THREE.MathUtils.damp(
+        hud.coreMat.emissiveIntensity,
+        0.22 + totalRatio * 0.95,
+        3,
+        dt
+      );
+      hud.shards.forEach((sh, i) => {
+        const isl = ISLANDS[i];
+        const islLvl = isl ? this.restorationMap.get(isl.id)?.level || 0 : 0;
+        const lit = islLvl >= 3;
+        sh.mat.color.setHex(lit ? sh.hex : 0x94a3b8);
+        sh.mat.emissiveIntensity = THREE.MathUtils.damp(
+          sh.mat.emissiveIntensity,
+          lit ? 1.1 : islLvl * 0.22,
+          4,
+          dt
+        );
+        sh.mesh.position.y = Math.sin(this.elapsed * 2.2 + i * 1.4) * 0.28;
+      });
+    }
+
+    // Cosméticos equipados en P1 + mascota acompañante
+    if (this.p1?.mesh?.userData) {
+      const cos = getEquippedCosmeticColors(snap.equippedCosmetics);
+      this.p1.mesh.userData.capeMat?.color.setHex(cos.capeHex);
+      this.p1.mesh.userData.wandStarMat?.color.setHex(cos.wandHex);
+      this.p1.mesh.userData.wandStarMat?.emissive.setHex(cos.wandHex);
+      if (this.companionPet) {
+        this.companionPet.visible = Boolean(cos.petHex);
+        if (cos.petHex) {
+          this.companionPet.userData.bodyMat.color.setHex(cos.petHex);
+          this.companionPet.userData.bodyMat.emissive.setHex(cos.petHex);
+          const ox = Math.cos(this.elapsed * 1.8) * 0.9;
+          const oz = Math.sin(this.elapsed * 1.8) * 0.9;
+          this.companionPet.position.set(
+            p1.x + ox,
+            p1.y + 1.45 + Math.sin(this.elapsed * 3.6) * 0.14,
+            p1.z + oz
+          );
+          this.companionPet.rotation.y += dt * 2.6;
+        }
+      }
+    }
+
+    // Cofres secretos (tapa animada al abrir)
+    const openedSet = new Set(Array.isArray(snap.openedChestIds) ? snap.openedChestIds : []);
+    for (const [cid, item] of this.chestMap) {
+      const opened = openedSet.has(cid);
+      const cud = item.group.userData;
+      cud.lidPivot.rotation.x = THREE.MathUtils.damp(
+        cud.lidPivot.rotation.x,
+        opened ? -1.45 : 0,
+        6,
+        dt
+      );
+      cud.glowMat.opacity = THREE.MathUtils.damp(
+        cud.glowMat.opacity,
+        opened ? 0.0 : 0.36 + Math.sin(this.elapsed * 3.2 + item.chest.x) * 0.14,
+        5,
+        dt
+      );
+    }
+
+    // Flecha guía hacia el portal pendiente más cercano
+    if (this.missionArrow) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const node of PORTAL_NODES) {
+        if (snap.completedPortalIds.includes(node.id)) continue;
+        const d = Math.hypot(node.x - p1.x, node.y - p1.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = node;
+        }
+      }
+      if (best && bestDist > 1.8) {
+        this.missionArrow.visible = true;
+        this.missionArrow.rotation.y = Math.atan2(best.x - p1.x, best.y - p1.z);
+      } else {
+        this.missionArrow.visible = false;
+      }
+    }
+
+    // Gran Corona del Oasis al restaurar las 4 islas
+    if (this.grandSkyCrown) {
+      const showCrown = restoredIslandsCount >= ISLANDS.length;
+      this.grandSkyCrown.visible = showCrown;
+      if (showCrown) {
+        this.grandSkyCrown.position.y = 9.6 + Math.sin(this.elapsed * 1.4) * 0.35;
+        this.grandSkyCrown.rotation.y += dt * 0.38;
+        this.grandSkyCrown.userData.sats.forEach((sat, i) => {
+          sat.rotation.y += dt * 2.2;
+          sat.position.y = Math.sin(this.elapsed * 2.4 + i) * 0.45;
+        });
+      }
+    }
+
+    // Turbina de los Diques acelera al restaurar esa isla
+    const diquesLevel = this.restorationMap.get('diques_flotantes')?.level || 0;
     for (const item of this.islandGroups) {
-      if (item.group.userData.turbine) item.group.userData.turbine.rotation.z += dt * 1.4;
+      if (item.group.userData.turbine) {
+        item.group.userData.turbine.rotation.z += dt * (0.75 + diquesLevel * 1.05);
+      }
     }
 
     for (let i = 0; i < this.clouds.length; i++) {
@@ -698,6 +1029,19 @@ export class World3DEngine {
       item.group.scale.z = item.group.scale.x;
       ud.vortexMat.color.setHex(done ? 0x34d399 : 0xfde047);
       ud.vortexMat.emissive.setHex(done ? 0x059669 : 0xf59e0b);
+
+      if (item.lantern) {
+        const lud = item.lantern.userData;
+        lud.bulbMat.color.setHex(done ? 0xfef08a : 0x94a3b8);
+        lud.bulbMat.emissive.setHex(done ? 0xf59e0b : 0x0f172a);
+        lud.bulbMat.emissiveIntensity = THREE.MathUtils.damp(
+          lud.bulbMat.emissiveIntensity,
+          done ? 1.35 : 0.0,
+          5,
+          dt
+        );
+        lud.haloMat.opacity = THREE.MathUtils.damp(lud.haloMat.opacity, done ? 0.28 : 0.0, 5, dt);
+      }
     }
 
     for (const el of ELEMENTAL_PICKUPS) {

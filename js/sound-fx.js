@@ -82,6 +82,30 @@ class SoundFx {
     this.tone(783.99, 0.14, 'triangle', 0.08, 0.08);
     this.tone(1046.5, 0.28, 'sine', 0.09, 0.16);
   }
+
+  flip() {
+    this.tone(480, 0.08, 'sine', 0.04, 0);
+  }
+
+  connect() {
+    this.tone(523.25, 0.1, 'triangle', 0.06, 0);
+    this.tone(698.46, 0.12, 'sine', 0.06, 0.06);
+  }
+
+  restoreIsland() {
+    this.tone(392, 0.18, 'triangle', 0.08, 0);
+    this.tone(493.88, 0.18, 'triangle', 0.08, 0.1);
+    this.tone(587.33, 0.22, 'triangle', 0.08, 0.2);
+    this.tone(783.99, 0.38, 'sine', 0.09, 0.3);
+  }
+
+  finale() {
+    this.tone(523.25, 0.22, 'triangle', 0.09, 0);
+    this.tone(659.25, 0.22, 'triangle', 0.09, 0.12);
+    this.tone(783.99, 0.25, 'triangle', 0.09, 0.24);
+    this.tone(1046.5, 0.55, 'sine', 0.11, 0.36);
+    this.tone(1318.5, 0.55, 'sine', 0.08, 0.48);
+  }
 }
 
 export const soundFx = new SoundFx();
