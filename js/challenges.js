@@ -77,8 +77,11 @@ let challengeRuntime = {
   attempts: 0,
   hintsAuto: 0,
   hintsRequested: 0,
+  hintLevel: 0,
   showHint: false,
   solved: false,
+  sparksEarned: 0,
+  isFirstTime: true,
   lastWrongOrigIdx: null,
   lastWrongText: '',
   rewardSummary: '',
@@ -102,6 +105,148 @@ let challengeRuntime = {
   revealedCards: [],
 };
 
+const GUARDIAN_PORTRAITS = {
+  oasis_esmeralda: {
+    name: 'Don Mateo',
+    role: 'Tomero del Oasis',
+    tunic: '#059669',
+    tunicShade: '#047857',
+    hat: '#fbbf24',
+    hatBand: '#92400e',
+    skin: '#f1c27d',
+    hair: '#5c4033',
+    accent: '#10b981',
+    bgTop: '#d1fae5',
+    bgBottom: '#a7f3d0',
+    solvedLine: '¡Así se hace! El agua del Oasis canta de alegría con tu respuesta.',
+  },
+  diques_flotantes: {
+    name: 'Ing. Valentina',
+    role: 'Guardiana de los Diques',
+    tunic: '#0284c7',
+    tunicShade: '#0369a1',
+    hat: '#fde047',
+    hatBand: '#0369a1',
+    skin: '#f3cfb6',
+    hair: '#3b2f2f',
+    accent: '#0ea5e9',
+    bgTop: '#e0f2fe',
+    bgBottom: '#bae6fd',
+    solvedLine: '¡Excelente cálculo e ingenio! Las compuertas de los Diques brillan más fuerte.',
+  },
+  desierto_secano: {
+    name: 'Abuela Rayén',
+    role: 'Sabia del Secano',
+    tunic: '#d97706',
+    tunicShade: '#b45309',
+    hat: '#10b981',
+    hatBand: '#78350f',
+    skin: '#d9a06c',
+    hair: '#cbd5e1',
+    accent: '#f59e0b',
+    bgTop: '#fef3c7',
+    bgBottom: '#fde68a',
+    solvedLine: '¡Sabiduría pura! El algarrobo y la jarilla guardan tu logro en el Secano.',
+  },
+  cordillera_cristal: {
+    name: 'Kuntur',
+    role: 'Vigía de las Cumbres',
+    tunic: '#475569',
+    tunicShade: '#334155',
+    hat: '#22d3ee',
+    hatBand: '#0f172a',
+    skin: '#e0ac69',
+    hair: '#1e293b',
+    accent: '#06b6d4',
+    bgTop: '#e2e8f0',
+    bgBottom: '#bae6fd',
+    solvedLine: '¡Qué gran vista de Guardián! Los hielos de la Cordillera resplandecen por vos.',
+  },
+};
+
+function buildGuardianPortraitSvg(islandId, happy = false) {
+  const g = GUARDIAN_PORTRAITS[islandId] || GUARDIAN_PORTRAITS.oasis_esmeralda;
+  const mouth = happy
+    ? `<path d="M29 44 Q36 52 43 44" fill="none" stroke="#7c2d12" stroke-width="2.6" stroke-linecap="round"/>`
+    : `<path d="M30 45 Q36 49 42 45" fill="none" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round"/>`;
+  const eyes = happy
+    ? `<path d="M27.5 36.5 Q30 33.5 32.5 36.5" fill="none" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round"/>
+       <path d="M39.5 36.5 Q42 33.5 44.5 36.5" fill="none" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round"/>`
+    : `<circle cx="30" cy="36" r="2.5" fill="#1e293b"/>
+       <circle cx="42" cy="36" r="2.5" fill="#1e293b"/>
+       <circle cx="30.8" cy="35.1" r="0.85" fill="#ffffff"/>
+       <circle cx="42.8" cy="35.1" r="0.85" fill="#ffffff"/>`;
+  const aura = happy
+    ? `<g opacity="0.85">
+         <circle cx="36" cy="36" r="34" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 5"/>
+         <path d="M12 16 l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4z" fill="#f59e0b"/>
+         <path d="M60 18 l1.1 2.5 2.5 1.1-2.5 1.1-1.1 2.5-1.1-2.5-2.5-1.1 2.5-1.1z" fill="#fbbf24"/>
+       </g>`
+    : '';
+  const hatShape =
+    islandId === 'cordillera_cristal'
+      ? `<path d="M18 30 Q36 10 54 30 Z" fill="${g.hat}"/>
+         <rect x="17" y="27" width="38" height="6" rx="3" fill="${g.hatBand}"/>
+         <circle cx="36" cy="14" r="3.6" fill="#f8fafc"/>`
+      : islandId === 'diques_flotantes'
+      ? `<path d="M18 30 C18 16 54 16 54 30 Z" fill="${g.hat}"/>
+         <rect x="13" y="28" width="46" height="5.5" rx="2.75" fill="${g.hatBand}"/>`
+      : islandId === 'desierto_secano'
+      ? `<path d="M16 32 C16 17 56 17 56 32 Z" fill="${g.hair}"/>
+         <rect x="17" y="26" width="38" height="6.5" rx="3" fill="${g.hat}"/>
+         <circle cx="24" cy="29.2" r="1.8" fill="#fef3c7"/>
+         <circle cx="36" cy="29.2" r="1.8" fill="#fef3c7"/>
+         <circle cx="48" cy="29.2" r="1.8" fill="#fef3c7"/>`
+      : `<ellipse cx="36" cy="29" rx="24" ry="5.5" fill="${g.hat}"/>
+         <path d="M21 28 C21 15 51 15 51 28 Z" fill="${g.hat}"/>
+         <rect x="21" y="24" width="30" height="4.5" rx="2" fill="${g.hatBand}"/>`;
+
+  return `
+    <svg class="ch-portrait-svg" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
+      <defs>
+        <linearGradient id="gp-bg-${escapeHtml(islandId)}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${g.bgTop}"/>
+          <stop offset="100%" stop-color="${g.bgBottom}"/>
+        </linearGradient>
+      </defs>
+      <circle cx="36" cy="36" r="33" fill="url(#gp-bg-${escapeHtml(islandId)})"/>
+      ${aura}
+      <path d="M15 68 C17 54 25 49 36 49 C47 49 55 54 57 68 Z" fill="${g.tunic}"/>
+      <path d="M29 50 L36 60 L43 50 Z" fill="${g.tunicShade}"/>
+      <rect x="31" y="46" width="10" height="8" rx="4" fill="${g.skin}"/>
+      <circle cx="36" cy="36" r="15.5" fill="${g.skin}"/>
+      <path d="M20.5 34 C20 23 52 23 51.5 34 L48 31 C40 27 31 27 24 31 Z" fill="${g.hair}"/>
+      ${hatShape}
+      <circle cx="25.5" cy="40.5" r="2.7" fill="#fb7185" opacity="${happy ? '0.52' : '0.32'}"/>
+      <circle cx="46.5" cy="40.5" r="2.7" fill="#fb7185" opacity="${happy ? '0.52' : '0.32'}"/>
+      ${eyes}
+      ${mouth}
+    </svg>`;
+}
+
+function buildFirstHintText(challenge, effectiveType) {
+  const sub = challenge.subArea ? ` en ${challenge.subArea}` : '';
+  if (effectiveType === 'visual_lab') {
+    return `Probá mover el control de a poco y observá cómo cambia la bandeja visual antes de comprobar${sub}.`;
+  }
+  if (effectiveType === 'match') {
+    return 'Leé primero una tarjeta de la izquierda, buscá la palabra clave que la describe y descartá las opciones que hablan de otra idea.';
+  }
+  if (effectiveType === 'order') {
+    return 'Preguntate qué paso o valor ocurre primero de todos antes de ubicar una ficha en el Puesto 1.';
+  }
+  if (effectiveType === 'classify') {
+    return 'Ubicá cada ficha en una de las dos cajas y revisá que solamente la respuesta exacta quede en «Corresponde».';
+  }
+  if (effectiveType === 'complete') {
+    return 'Leé la frase completa probando cada opción en el espacio vacío: fijate cuál suena clara y tiene sentido.';
+  }
+  if (effectiveType === 'true_false') {
+    return 'Revisá cada palabra de la afirmación con calma para notar si hay un dato cambiado o exagerado.';
+  }
+  return `Releé las palabras clave de la consigna${sub} y descartá primero la opción que menos tenga que ver.`;
+}
+
 function resetChallengeRuntime(ch) {
   stopSpeaking();
   const session = prepareActivitySession(ch);
@@ -114,8 +259,11 @@ function resetChallengeRuntime(ch) {
     attempts: 0,
     hintsAuto: 0,
     hintsRequested: 0,
+    hintLevel: 0,
     showHint: false,
     solved: false,
+    sparksEarned: 0,
+    isFirstTime: true,
     lastWrongOrigIdx: null,
     lastWrongText: '',
     rewardSummary: '',
@@ -157,6 +305,8 @@ function completeChallengeAction(root, onClose, challenge, portal) {
   });
 
   rt.allRestoredNow = res.allRestoredNow;
+  rt.sparksEarned = Number(res.sparksEarned || 0);
+  rt.isFirstTime = Boolean(res.isFirstTime);
   const chap = ISLAND_CHAPTERS[res.restoredIslandId];
   const islObj = ISLANDS.find((i) => i.id === res.restoredIslandId);
   const islName = islObj ? islObj.name : 'el archipiélago';
@@ -191,8 +341,9 @@ function registerMistake(root, onClose, wrongOrigIdx = null, detailText = '') {
   soundFx.gentleHint();
   rt.attempts += 1;
   rt.lastWrongOrigIdx = wrongOrigIdx;
-  if (!rt.showHint) {
-    rt.showHint = true;
+  if (rt.hintLevel < 2) {
+    rt.hintLevel += 1;
+    rt.showHint = rt.hintLevel > 0;
     rt.hintsAuto += 1;
   }
   rt.lastWrongText = getEncouragingRetryMessage(rt.attempts, detailText);
@@ -414,6 +565,31 @@ function renderInteractiveStage(challenge, rt) {
       </div>`;
   }
 
+  // Modo Verdadero o Falso: dos tarjetas grandes lado a lado
+  if (effective === 'true_false') {
+    return `
+      <div class="tf-options-grid">
+        ${balanced
+          .map((opt) => {
+            const isTrue = /verdad/i.test(opt.text);
+            let cls = `tf-option-btn ${isTrue ? 'tf-true' : 'tf-false'}`;
+            if (rt.solved && opt.origIdx === challenge.correctIndex) cls += ' correct';
+            else if (rt.lastWrongOrigIdx === opt.origIdx && !rt.solved) cls += ' wrong';
+            return `
+              <button type="button" class="${cls}" data-opt-idx="${opt.origIdx}" ${rt.solved ? 'disabled' : ''}>
+                <span class="tf-glyph" aria-hidden="true">${isTrue ? '✓' : '✕'}</span>
+                <span class="tf-label">${escapeHtml(opt.text)}</span>
+                ${
+                  rt.solved && opt.origIdx === challenge.correctIndex
+                    ? '<span class="tf-check-tag">Correcta</span>'
+                    : ''
+                }
+              </button>`;
+          })
+          .join('')}
+      </div>`;
+  }
+
   // Modo completar y opción múltiple equilibrada (A, B, C)
   const isComplete = effective === 'complete';
   return `
@@ -438,7 +614,7 @@ function renderInteractiveStage(challenge, rt) {
                 </div>
                 ${
                   rt.solved && opt.origIdx === challenge.correctIndex
-                    ? '<span style="font-weight:800;font-size:0.75rem;color:#047857;">✓</span>'
+                    ? '<span class="option-correct-mark" aria-hidden="true">✓</span>'
                     : ''
                 }
               </button>`;
@@ -453,8 +629,10 @@ function renderChallengeModal(root, onClose) {
   const rt = challengeRuntime;
   const grade = Number(state.save.profile.grade);
   const bank = getActiveBank();
-  const islObj = ISLANDS.find((i) => i.id === (portal?.island || challenge.island));
+  const islandId = portal?.island || challenge.island || 'oasis_esmeralda';
+  const islObj = ISLANDS.find((i) => i.id === islandId);
   const islName = islObj ? islObj.name : challenge.island;
+  const guardian = GUARDIAN_PORTRAITS[islandId] || GUARDIAN_PORTRAITS.oasis_esmeralda;
   const effective = getEffectiveType(rt);
   const modeMeta = rt.simpleFallback
     ? { label: 'Opción simple', instruction: 'Elegí la respuesta correcta entre las 3 opciones.' }
@@ -462,32 +640,49 @@ function renderChallengeModal(root, onClose) {
   const canToggleSimple =
     rt.activityType !== 'multiple_choice' && rt.activityType !== 'true_false' && !rt.solved;
   const speechOk = isSpeechSupported();
+  const firstHintText = buildFirstHintText(challenge, effective);
+  const hintBtnLabel = rt.hintLevel === 0 ? 'Pedir pista' : 'Ver otra pista';
+  const bubbleText = rt.solved ? guardian.solvedLine : challenge.storyContext;
 
   root.innerHTML = `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ch-title">
-      <div class="modal-card">
-        <div class="modal-header">
+      <div class="modal-card challenge-modal-card theme-${escapeHtml(islandId)} ${rt.solved ? 'is-solved' : ''}">
+        <div class="modal-header ch-header">
           <div style="flex:1;min-width:0;">
-            <div class="challenge-kicker">
+            <div class="challenge-kicker ch-kicker">
               ${escapeHtml(challenge.grade)}° Grado · ${escapeHtml(challenge.area)} · ${escapeHtml(modeMeta.label)}
             </div>
-            <h2 id="ch-title" class="challenge-title">${escapeHtml(challenge.title)}</h2>
-            <p class="challenge-sub">${escapeHtml(portal ? `${portal.label} · ${islName}` : `${challenge.subArea} · ${islName}`)}</p>
+            <h2 id="ch-title" class="challenge-title ch-title">${escapeHtml(challenge.title)}</h2>
+            <p class="challenge-sub ch-sub">${escapeHtml(portal ? `${portal.label} · ${islName}` : `${challenge.subArea} · ${islName}`)}</p>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
             ${
               speechOk
-                ? `<button type="button" class="tts-btn" id="btn-ch-tts" aria-label="Escuchar consigna en voz alta">🔊 Escuchar</button>`
+                ? `<button type="button" class="tts-btn" id="btn-ch-tts" aria-label="Escuchar consigna en voz alta">Escuchar</button>`
                 : ''
             }
             <button type="button" class="modal-close" id="btn-ch-close" aria-label="Cerrar desafío">×</button>
           </div>
         </div>
 
-        <div class="modal-body">
-          <div class="challenge-story">${escapeHtml(challenge.storyContext)}</div>
+        <div class="modal-body ch-body">
+          <div class="ch-guide-row">
+            <div class="ch-portrait-wrap ${rt.solved ? 'is-solved' : ''}">
+              ${buildGuardianPortraitSvg(islandId, rt.solved)}
+            </div>
+            <div class="ch-guide-content">
+              <div class="ch-guide-meta">
+                <strong>${escapeHtml(guardian.name)}</strong>
+                <span>${escapeHtml(guardian.role)}</span>
+              </div>
+              <div class="ch-speech-bubble">
+                ${escapeHtml(bubbleText)}
+              </div>
+            </div>
+          </div>
 
-          <div>
+          <div class="ch-question-card">
+            <div class="ch-question-label">${escapeHtml(modeMeta.label)}</div>
             <p class="challenge-question">${escapeHtml(challenge.question)}</p>
             <p class="challenge-mode-hint">${escapeHtml(modeMeta.instruction)}</p>
           </div>
@@ -496,24 +691,50 @@ function renderChallengeModal(root, onClose) {
 
           ${
             rt.lastWrongText && !rt.solved
-              ? `<div class="feedback-banner" style="background:#fffbeb;border:1px solid #fde68a;color:#78350f;">${escapeHtml(rt.lastWrongText)}</div>`
+              ? `<div class="feedback-banner ch-retry-banner">${escapeHtml(rt.lastWrongText)}</div>`
               : ''
           }
 
           ${
-            rt.showHint && !rt.solved
-              ? `<div class="hint-box">
-                  <div class="hint-box-title">Ventana para aprender (pista)</div>
-                  <p>${escapeHtml(challenge.learningWindowHint)}</p>
+            rt.hintLevel > 0 && !rt.solved
+              ? `<div class="hint-ladder-box" role="status" aria-live="polite">
+                  <div class="hint-step">
+                    <span class="hint-step-tag">Pista 1 de 2</span>
+                    <p>${escapeHtml(firstHintText)}</p>
+                  </div>
+                  ${
+                    rt.hintLevel >= 2
+                      ? `<div class="hint-step hint-step-final">
+                          <span class="hint-step-tag">Pista 2 de 2</span>
+                          <p>${escapeHtml(challenge.learningWindowHint)}</p>
+                        </div>`
+                      : ''
+                  }
                 </div>`
               : ''
           }
 
           ${
             rt.solved
-              ? `<div class="celebration-box">
-                  <div class="celebration-title">${escapeHtml(rt.rewardSummary)}</div>
-                  <p class="celebration-text">${escapeHtml(challenge.celebrationNote)}</p>
+              ? `<div class="celebration-reward-card" role="status" aria-live="polite">
+                  <div class="reward-top-row">
+                    <div class="reward-sparkle-ring" aria-hidden="true">
+                      <span class="reward-star-main">★</span>
+                      <span class="reward-spark-dot d1"></span>
+                      <span class="reward-spark-dot d2"></span>
+                      <span class="reward-spark-dot d3"></span>
+                      <span class="reward-spark-dot d4"></span>
+                    </div>
+                    <div class="reward-headline-wrap">
+                      <div class="celebration-title">${escapeHtml(rt.rewardSummary)}</div>
+                      <p class="celebration-text">${escapeHtml(challenge.celebrationNote)}</p>
+                    </div>
+                    ${
+                      rt.isFirstTime && rt.sparksEarned > 0
+                        ? `<div class="reward-chispas-pill mono-num">+${rt.sparksEarned} Chispas</div>`
+                        : `<div class="reward-chispas-pill is-replay">Repaso</div>`
+                    }
+                  </div>
                   ${
                     rt.worldReactionText
                       ? `<p class="celebration-world">${escapeHtml(rt.worldReactionText)}</p>`
@@ -529,8 +750,8 @@ function renderChallengeModal(root, onClose) {
           <div class="modal-footer-bar">
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
               ${
-                !rt.solved && !rt.showHint
-                  ? `<button type="button" class="btn btn-soft btn-sm" id="btn-req-hint">Pedir pista</button>`
+                !rt.solved && rt.hintLevel < 2
+                  ? `<button type="button" class="btn btn-soft btn-sm" id="btn-req-hint">${hintBtnLabel}</button>`
                   : `<span style="font-size:0.74rem;color:#64748b;">Eje: ${escapeHtml(challenge.axis)}</span>`
               }
               ${
@@ -558,7 +779,7 @@ function renderChallengeModal(root, onClose) {
     </div>`;
 
   // Auto-lectura si está activada en preferencias
-  if (state.globalSettings.ttsEnabled && !rt.solved && rt.attempts === 0 && !rt.showHint) {
+  if (state.globalSettings.ttsEnabled && !rt.solved && rt.attempts === 0 && rt.hintLevel === 0) {
     speakText(`${challenge.title}. ${challenge.question}`);
   }
 
@@ -576,8 +797,12 @@ function renderChallengeModal(root, onClose) {
   });
 
   root.querySelector('#btn-req-hint')?.addEventListener('click', () => {
-    rt.showHint = true;
-    rt.hintsRequested += 1;
+    if (rt.hintLevel < 2) {
+      rt.hintLevel += 1;
+      rt.showHint = rt.hintLevel > 0;
+      rt.hintsRequested += 1;
+    }
+    soundFx.flip();
     renderChallengeModal(root, onClose);
   });
 
