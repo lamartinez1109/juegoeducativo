@@ -8,7 +8,7 @@
 
 .touch-layer {
   position: absolute;
-  inset: auto 16px 118px 16px;
+  inset: auto 14px 74px 14px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -86,10 +86,10 @@
 /* Tarjeta de tutorial interactivo paso a paso (no bloquea el juego) */
 .tutorial-toast-card {
   position: absolute;
-  top: 78px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(440px, calc(100vw - 32px));
+  width: min(410px, calc(100vw - 32px));
   background: rgba(255, 255, 255, 0.97);
   border: 2px solid #0ea5e9;
   border-radius: 16px;
@@ -136,8 +136,13 @@
   gap: 8px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .touch-layer {
-    bottom: 132px;
+    bottom: 68px;
+  }
+
+  .tutorial-toast-card {
+    top: 122px;
+    width: calc(100vw - 24px);
   }
 }

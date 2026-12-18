@@ -14,7 +14,6 @@ export function mountTouchControls(container, handlers) {
         </div>
       </div>
       <div class="touch-action-pad">
-        <button type="button" class="touch-btn touch-btn-wand" id="touch-wand" aria-label="Varita Alquímica">🪄<span>Varita</span></button>
         <button type="button" class="touch-btn touch-btn-interact" id="touch-interact" aria-label="Interactuar">E<span>Actuar</span></button>
         <button type="button" class="touch-btn touch-btn-jump" id="touch-jump" aria-label="Saltar">↑<span>Saltar</span></button>
       </div>

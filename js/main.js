@@ -55,6 +55,7 @@ import {
 import { renderTeacherPanel } from './teacher-panel.js';
 import { World3DEngine } from './world-3d.js';
 import {
+  ALCHEMY_RECIPES,
   BRIDGES,
   ELEMENTS,
   ISLAND_SHORT_NAMES,
@@ -80,6 +81,7 @@ let showNewProfileForm = false;
 let menuFeedback = '';
 let menuModalMode = null; // null | 'profiles' | 'options'
 let bannerTimer = null;
+let toastTimer = null;
 
 function closeMenuModal() {
   menuModalMode = null;
@@ -670,12 +672,14 @@ function renderMenuModal() {
 function renderGameShell() {
   screenGame.innerHTML = `
     <div id="nearby-portal-box" class="nearby-portal-prompt hidden"></div>
-    <div id="hud-top-left" class="hud-top-left"></div>
+    <div id="hud-top-left" class="hud-top-left" aria-label="Chispas e inventario"></div>
+    <button type="button" id="hud-quest-card" class="hud-quest-card" aria-label="Ver objetivo de misión"></button>
     <div id="tutorial-root"></div>
-    <aside id="hud-minimap" class="hud-minimap" aria-label="Mapa en miniatura"></aside>
-    <button type="button" id="hud-quest-card" class="hud-quest-card" aria-label="Abrir misiones y logros"></button>
+    <aside id="hud-minimap" class="hud-minimap" aria-label="Mapa compacto"></aside>
     <div id="touch-controls-root" class="touch-controls-root"></div>
-    <div id="hud-bottom-wrap" class="hud-bottom-wrap"></div>
+    <div id="hud-toast-float" class="hud-toast-float hidden" aria-live="polite"></div>
+    <div id="hud-key-hints" class="hud-key-hints" aria-label="Controles de teclado"></div>
+    <div id="hud-quick-actions" class="hud-quick-actions" aria-label="Accesos rápidos"></div>
     <div id="context-lost-box" class="context-lost-overlay hidden">
       <div class="context-lost-card">
         <h3>Restaurando gráficos 3D del Oasis...</h3>
@@ -688,6 +692,19 @@ function renderGameShell() {
     state.activeModal = goal.actionType === 'finale' ? 'finale' : 'quests';
     syncModal();
   });
+}
+
+function showGameToast(msg) {
+  state.toastMsg = msg;
+  const el = screenGame.querySelector('#hud-toast-float');
+  if (!el || !msg) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    el.classList.add('hidden');
+    toastTimer = null;
+  }, 3600);
 }
 
 function mountOrUpdateTouch() {
@@ -854,8 +871,7 @@ function ensureWorld3D(menuMode) {
       }
     },
     onToast: (msg) => {
-      state.toastMsg = msg;
-      updateBottomDock();
+      showGameToast(msg);
     },
       onContextLost: (lost) => {
         screenGame.querySelector('#context-lost-box')?.classList.toggle('hidden', !lost);
@@ -872,53 +888,50 @@ function updateGameHud() {
   if (state.screen !== 'PLAYING') return;
   const topLeft = screenGame.querySelector('#hud-top-left');
   if (topLeft) {
-    const island = getIslandById(state.currentIslandId);
-    const doneIds = getCompletedChallengeIdsForActiveStudent();
-    const totalGrade = getChallengesForGrade(state.save.profile.grade, getActiveBank()).length;
-    const lvInfo = computeGuardianProgress(state.save, doneIds.length);
+    const inv = state.save.inventory || {};
     topLeft.innerHTML = `
-      <button type="button" class="btn btn-soft btn-sm" id="hud-home" style="min-height:36px;">← Menú</button>
-      <div class="hud-player-meta">
-        <div class="hud-player-title">
-          <span>${escapeHtml(state.save.profile.studentName || 'Guardián')} · Nv.${lvInfo.level}</span>
-          <span class="badge badge-emerald">${escapeHtml(island.name)}</span>
-        </div>
-        <div class="hud-player-sub">
-          <span>Portales <strong class="mono-num">${state.save.completedPortalIds.length}/${PORTAL_NODES.length}</strong></span>
-          <span>Chispas <strong class="mono-num" style="color:#b45309;">${state.save.sparks}</strong></span>
-          <span>Cofres <strong class="mono-num">${state.save.openedChestIds.length}/6</strong></span>
-        </div>
+      <button type="button" class="hud-icon-btn" id="hud-home" aria-label="Volver al menú" title="Menú">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      </button>
+      <div class="hud-sparks-readout" title="Chispas">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2Z" />
+        </svg>
+        <span>${state.save.sparks}</span>
       </div>
-      <button type="button" class="btn btn-soft btn-sm" id="hud-mute" style="min-height:36px;padding:0 9px;" aria-label="Sonido">${state.muted ? '🔇' : '🔊'}</button>
-      <button type="button" class="btn btn-soft btn-sm" id="hud-help" style="min-height:36px;padding:0 9px;" title="Volver a ver tutorial">?</button>
-      <button type="button" class="btn btn-primary btn-sm" id="hud-areas" style="min-height:36px;">📚 Áreas (${doneIds.length}/${totalGrade})</button>
-      <button type="button" class="btn btn-sky btn-sm" id="hud-collection" style="min-height:36px;">📖 Álbum</button>
-      <button type="button" class="btn btn-amber btn-sm" id="hud-quests" style="min-height:36px;">🧭 Misiones</button>
-      <button type="button" class="btn btn-dark btn-sm" id="hud-teacher" style="min-height:36px;">Docente</button>`;
+      <span class="hud-divider" aria-hidden="true"></span>
+      <button type="button" class="hud-inv-strip" id="hud-inv-open" aria-label="Abrir mochila e inventario" title="Ver inventario">
+        ${Object.values(ELEMENTS)
+          .map(
+            (el) => `
+            <span class="hud-inv-item" title="${escapeHtml(el.name)}">
+              <span class="hud-inv-dot" style="background:${el.color};"></span>
+              <span>${inv[el.id] || 0}</span>
+            </span>`
+          )
+          .join('')}
+      </button>
+      <span class="hud-divider" aria-hidden="true"></span>
+      <button type="button" class="hud-icon-btn" id="hud-mute" aria-label="${state.muted ? 'Activar sonido' : 'Silenciar'}" title="${state.muted ? 'Activar sonido' : 'Silenciar'}">
+        ${
+          state.muted
+            ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></svg>`
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>`
+        }
+      </button>`;
 
     topLeft.querySelector('#hud-home')?.addEventListener('click', () => setScreen('MENU'));
+    topLeft.querySelector('#hud-inv-open')?.addEventListener('click', () => {
+      state.activeModal = 'backpack';
+      syncModal();
+    });
     topLeft.querySelector('#hud-mute')?.addEventListener('click', () => {
       state.muted = !state.muted;
       soundFx.muted = state.muted;
       updateGameHud();
     });
-    topLeft.querySelector('#hud-help')?.addEventListener('click', () => {
-      startInteractiveTutorial(true);
-      renderTutorialOverlay();
-    });
-    topLeft.querySelector('#hud-areas')?.addEventListener('click', () => {
-      state.activeModal = 'areas';
-      syncModal();
-    });
-    topLeft.querySelector('#hud-collection')?.addEventListener('click', () => {
-      state.activeModal = 'collection';
-      syncModal();
-    });
-    topLeft.querySelector('#hud-quests')?.addEventListener('click', () => {
-      state.activeModal = 'quests';
-      syncModal();
-    });
-    topLeft.querySelector('#hud-teacher')?.addEventListener('click', () => setScreen('TEACHER'));
   }
 
   updateMinimap();
@@ -931,10 +944,16 @@ function updateQuestWidget() {
   if (!card) return;
   const goal = computeSessionGoal(state.save, state.sessionChallengesDone, PORTAL_NODES);
   card.innerHTML = `
-    <div class="hud-quest-kicker">${goal.done ? '✓ Meta lograda' : 'Objetivo de hoy'}</div>
+    <div class="hud-quest-kicker">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+      <span>${goal.done ? 'Meta lograda' : 'Misión'}</span>
+    </div>
     <div class="hud-quest-title">${escapeHtml(goal.title)}</div>
     <div class="hud-quest-progress">
-      <div class="progress-track" style="height:6px;flex:1;">
+      <div class="progress-track">
         <div class="progress-fill ${goal.done ? '' : 'progress-fill-amber'}" style="width:${goal.pct}%;"></div>
       </div>
       <span class="mono-num">${goal.current}/${goal.target}</span>
@@ -946,60 +965,50 @@ function updateMinimap() {
   if (!el) return;
   const activeIsl = getIslandById(state.currentIslandId);
   const onIsl = Boolean(getIslandAt(state.playerPos.x, state.playerPos.z));
+  const shortLabel = onIsl ? ISLAND_SHORT_NAMES[activeIsl.id] || activeIsl.name : 'Puente';
   const siteLabel = onIsl ? activeIsl.name : 'Cruzando puente';
-  const worldStats = getWorldRestorationStats(state.save.completedPortalIds, PORTAL_NODES);
 
   el.innerHTML = `
     <div class="minimap-head">
-      <span class="minimap-title">Mapa · <strong class="mono-num">${worldStats.pct}%</strong> vida</span>
-      <button type="button" class="minimap-toggle" id="mm-toggle" aria-label="Minimizar mapa">
+      <span class="minimap-title">${escapeHtml(shortLabel)}</span>
+      <button type="button" class="minimap-toggle" id="mm-toggle" aria-label="${state.minimapCollapsed ? 'Expandir mapa' : 'Minimizar mapa'}">
         ${state.minimapCollapsed ? '▾' : '▴'}
       </button>
     </div>
     ${
       state.minimapCollapsed
-        ? `<div class="minimap-foot"><span>${escapeHtml(siteLabel)}</span></div>`
+        ? ''
         : `
         <div class="minimap-svg-wrap">
           <svg viewBox="${WORLD_BOUNDS.minX} ${WORLD_BOUNDS.minZ} ${WORLD_BOUNDS.maxX} ${WORLD_BOUNDS.maxZ}" role="img" aria-label="Ubicación: ${escapeHtml(siteLabel)}">
             <rect x="0" y="0" width="${WORLD_BOUNDS.maxX}" height="${WORLD_BOUNDS.maxZ}" fill="#E0F2FE" />
             ${BRIDGES.map((br) => {
               const unlocked = !br.requiredTool || state.save.craftedTools.includes(br.requiredTool);
-              return `<line x1="${br.x1}" y1="${br.y1}" x2="${br.x2}" y2="${br.y2}" stroke="${unlocked ? '#0284C7' : '#94A3B8'}" stroke-width="${unlocked ? 1.5 : 0.9}" ${unlocked ? '' : 'stroke-dasharray="1.4 1.2"'} stroke-linecap="round" />`;
+              return `<line x1="${br.x1}" y1="${br.y1}" x2="${br.x2}" y2="${br.y2}" stroke="${unlocked ? '#0284C7' : '#94A3B8'}" stroke-width="${unlocked ? 1.8 : 1.0}" ${unlocked ? '' : 'stroke-dasharray="1.5 1.3"'} stroke-linecap="round" />`;
             }).join('')}
             ${ISLANDS.map((isl) => {
               const cur = onIsl && isl.id === activeIsl.id;
               const lvl = getIslandRestorationLevel(isl.id, state.save.completedPortalIds, PORTAL_NODES);
               return `
-                ${cur ? `<rect x="${isl.x - 0.6}" y="${isl.y - 0.6}" width="${isl.width + 1.2}" height="${isl.height + 1.2}" rx="1.8" fill="none" stroke="#E11D48" stroke-width="0.75" />` : lvl >= 3 ? `<rect x="${isl.x - 0.4}" y="${isl.y - 0.4}" width="${isl.width + 0.8}" height="${isl.height + 0.8}" rx="1.6" fill="none" stroke="#059669" stroke-width="0.6" />` : ''}
-                <rect x="${isl.x}" y="${isl.y}" width="${isl.width}" height="${isl.height}" rx="1.4" fill="${isl.topColor}" stroke="${isl.edgeDark}" stroke-width="0.55" fill-opacity="${0.72 + lvl * 0.09}" />
-                <text x="${isl.x + isl.width * 0.5}" y="${isl.y + 2.4}" text-anchor="middle" font-size="2.2" font-weight="800" fill="#0F172A">${ISLAND_SHORT_NAMES[isl.id]} ${lvl >= 3 ? '★' : ''}</text>`;
+                ${cur ? `<rect x="${isl.x - 0.7}" y="${isl.y - 0.7}" width="${isl.width + 1.4}" height="${isl.height + 1.4}" rx="1.8" fill="none" stroke="#E11D48" stroke-width="0.85" />` : lvl >= 3 ? `<rect x="${isl.x - 0.4}" y="${isl.y - 0.4}" width="${isl.width + 0.8}" height="${isl.height + 0.8}" rx="1.6" fill="none" stroke="#059669" stroke-width="0.6" />` : ''}
+                <rect x="${isl.x}" y="${isl.y}" width="${isl.width}" height="${isl.height}" rx="1.4" fill="${isl.topColor}" stroke="${isl.edgeDark}" stroke-width="0.6" fill-opacity="${0.76 + lvl * 0.08}" />`;
             }).join('')}
             ${SECRET_CHESTS.map((ch) => {
-              const opened = state.save.openedChestIds.includes(ch.id);
-              if (opened) return '';
-              return `<rect x="${ch.x - 0.6}" y="${ch.y - 0.6}" width="1.2" height="1.2" rx="0.2" transform="rotate(45 ${ch.x} ${ch.y})" fill="#F59E0B" stroke="#78350F" stroke-width="0.25" />`;
+              if (state.save.openedChestIds.includes(ch.id)) return '';
+              return `<rect x="${ch.x - 0.7}" y="${ch.y - 0.7}" width="1.4" height="1.4" rx="0.25" transform="rotate(45 ${ch.x} ${ch.y})" fill="#F59E0B" stroke="#78350F" stroke-width="0.3" />`;
             }).join('')}
             ${PORTAL_NODES.map((n) => {
               const done = state.save.completedPortalIds.includes(n.id);
-              return `<circle cx="${n.x}" cy="${n.y}" r="0.95" fill="${done ? '#10B981' : '#F59E0B'}" stroke="#FFFFFF" stroke-width="0.35" />`;
+              return `<circle cx="${n.x}" cy="${n.y}" r="1.15" fill="${done ? '#10B981' : '#F59E0B'}" stroke="#FFFFFF" stroke-width="0.4" />`;
             }).join('')}
             ${
               state.coopActive && state.playerPos.p2x !== undefined
-                ? `<circle cx="${state.playerPos.p2x}" cy="${state.playerPos.p2z}" r="1.15" fill="#F59E0B" stroke="#FFFFFF" stroke-width="0.45" />`
+                ? `<circle cx="${state.playerPos.p2x}" cy="${state.playerPos.p2z}" r="1.3" fill="#F59E0B" stroke="#FFFFFF" stroke-width="0.5" />`
                 : ''
             }
-            <g transform="translate(${state.playerPos.x}, ${state.playerPos.z})">
-              <circle cx="0" cy="0" r="2.5" fill="#E11D48" fill-opacity="0.22" />
-              <circle cx="0" cy="0" r="1.4" fill="#E11D48" stroke="#FFFFFF" stroke-width="0.55" />
-              <path d="M 0 -4.2 C -1.35 -4.2 -2.2 -3.1 -2.2 -1.95 C -2.2 -0.65 0 0.35 0 0.35 C 0 0.35 2.2 -0.65 2.2 -1.95 C 2.2 -3.1 1.35 -4.2 0 -4.2 Z" fill="#E11D48" stroke="#FFFFFF" stroke-width="0.45" />
-              <circle cx="0" cy="-2.1" r="0.7" fill="#FFFFFF" />
-            </g>
+            <circle cx="${state.playerPos.x}" cy="${state.playerPos.z}" r="2.7" fill="#E11D48" fill-opacity="0.26" />
+            <circle cx="${state.playerPos.x}" cy="${state.playerPos.z}" r="1.6" fill="#E11D48" stroke="#FFFFFF" stroke-width="0.6" />
           </svg>
-        </div>
-        <div class="minimap-foot">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(siteLabel)}</span>
-          <span class="minimap-here">Estás aquí</span>
         </div>`
     }`;
 
@@ -1010,88 +1019,229 @@ function updateMinimap() {
 }
 
 function updateBottomDock() {
-  const wrap = screenGame.querySelector('#hud-bottom-wrap');
-  if (!wrap) return;
-  const inv = state.save.inventory;
+  const hintsEl = screenGame.querySelector('#hud-key-hints');
+  const actionsEl = screenGame.querySelector('#hud-quick-actions');
+  const isTouch = shouldShowTouchControls(state.globalSettings.touchMode);
 
-  wrap.innerHTML = `
-    <button type="button" class="dock-toggle" id="dock-toggle-btn">
-      ${state.dockCollapsed ? '▴ Mostrar controles' : '▾ Ocultar controles'}
-    </button>
-    ${
-      state.dockCollapsed
-        ? ''
-        : `
-        <div class="hud-dock">
-          <div class="dock-top-row">
-            <span class="dock-toast">📖 ${escapeHtml(state.toastMsg)}</span>
-            <div class="dock-resources">
+  // Controles según dispositivo: atajos de teclado solo si no se usa táctil
+  if (hintsEl) {
+    if (isTouch) {
+      hintsEl.classList.add('hidden');
+      hintsEl.innerHTML = '';
+    } else {
+      hintsEl.classList.remove('hidden');
+      hintsEl.innerHTML = `
+        <span class="hud-key-pair"><span class="hud-key-cap">WASD</span> Mover</span>
+        <span class="hud-key-pair"><span class="hud-key-cap">Espacio</span> Saltar</span>
+        <span class="hud-key-pair"><span class="hud-key-cap">E</span> Portal</span>
+        <span class="hud-key-pair"><span class="hud-key-cap">R</span> Rescate</span>
+        <span class="hud-key-pair"><span class="hud-key-cap">Enter</span> ${state.coopActive ? '2P activo' : '2P'}</span>`;
+    }
+  }
+
+  // Acceso rápido a Mochila y Varita
+  if (actionsEl) {
+    const inv = state.save.inventory || {};
+    const totalEls = Object.values(inv).reduce((sum, n) => sum + Number(n || 0), 0);
+    const canCraft =
+      totalEls >= 2 &&
+      ALCHEMY_RECIPES.some(
+        (r) =>
+          !state.save.craftedTools.includes(r.id) &&
+          r.ingredients.every((ing) => (inv[ing] || 0) >= 1)
+      );
+
+    actionsEl.innerHTML = `
+      <button type="button" class="hud-action-btn hud-action-backpack" id="hud-btn-backpack" aria-label="Abrir Mochila">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+          <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+          <path d="M8 21v-5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5" />
+          <path d="M8 10h8" />
+        </svg>
+        <span>Mochila</span>
+      </button>
+      <button type="button" class="hud-action-btn hud-action-wand" id="hud-btn-wand" aria-label="Abrir Varita Alquímica">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 4-1 1 5 5 1-1a2.83 2.83 0 1 0-4-4Z" />
+          <path d="m14 5-10 10a2.83 2.83 0 0 0 4 4l10-10" />
+          <path d="M4 4h2M5 3v2M19 14h2M20 13v2" />
+        </svg>
+        <span>Varita</span>
+        ${canCraft ? `<span class="hud-action-count" title="Receta lista para fabricar">!</span>` : ''}
+      </button>`;
+
+    actionsEl.querySelector('#hud-btn-backpack')?.addEventListener('click', () => {
+      state.activeModal = 'backpack';
+      syncModal();
+    });
+    actionsEl.querySelector('#hud-btn-wand')?.addEventListener('click', () => {
+      advanceTutorialIfKind('wand');
+      state.activeModal = 'alchemy';
+      syncModal();
+    });
+  }
+}
+
+function renderBackpackModal() {
+  const inv = state.save.inventory || {};
+  const doneIds = getCompletedChallengeIdsForActiveStudent();
+  const totalGrade = getChallengesForGrade(state.save.profile.grade, getActiveBank()).length;
+  const lvInfo = computeGuardianProgress(state.save, doneIds.length);
+  const crafted = state.save.craftedTools || [];
+
+  modalRoot.classList.remove('hidden');
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="bp-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bp-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="bp-title">Mochila del Guardián</h2>
+            <p style="font-size:0.82rem;color:#475569;margin-top:2px;">
+              ${escapeHtml(state.save.profile.studentName || 'Guardián')} · Nivel ${lvInfo.level} · ${state.save.sparks} chispas
+            </p>
+          </div>
+          <button type="button" class="modal-close" id="bp-close" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="menu-modal-section">
+            <h3>Elementos recolectados</h3>
+            <div class="backpack-elements-grid">
               ${Object.values(ELEMENTS)
                 .map(
                   (el) => `
-                <span class="res-chip" title="${escapeHtml(el.name)}">
-                  <span class="res-dot" style="background:${el.color};"></span>
-                  ${escapeHtml(el.shortName)} <span class="mono-num">${inv[el.id] || 0}</span>
-                </span>`
+                  <div class="backpack-el-tile">
+                    <span class="backpack-el-dot" style="background:${el.color};"></span>
+                    <span class="backpack-el-name">${escapeHtml(el.name)}</span>
+                    <span class="backpack-el-count">${inv[el.id] || 0}</span>
+                  </div>`
                 )
                 .join('')}
             </div>
+            ${
+              crafted.length > 0
+                ? `<p style="font-size:0.78rem;color:#047857;font-weight:700;">
+                    Herramientas fabricadas: ${crafted
+                      .map((id) => escapeHtml(ALCHEMY_RECIPES.find((r) => r.id === id)?.name || id))
+                      .join(' · ')}
+                  </p>`
+                : `<p style="font-size:0.78rem;color:#64748b;">Combiná 2 elementos en la Varita para fabricar herramientas y abrir puentes.</p>`
+            }
           </div>
 
-          <div class="dock-actions">
-            <div class="dock-actions-group">
-              <button type="button" class="btn btn-amber btn-sm" id="dock-wand">🪄 Varita Alquímica [E]</button>
-              <button type="button" class="btn btn-soft btn-sm" id="dock-jump">⬆ Saltar [Espacio]</button>
-              <button type="button" class="btn ${state.cameraOverview ? 'btn-sky' : 'btn-soft'} btn-sm" id="dock-cam">
-                👁 ${state.cameraOverview ? 'Seguir Guardián' : 'Vista Panorámica 3D'}
+          <div class="menu-modal-section">
+            <h3>Exploración y aprendizaje</h3>
+            <div class="backpack-links-grid">
+              <button type="button" class="backpack-link-card" id="bp-areas">
+                <strong>Áreas Curriculares</strong>
+                <span>${doneIds.length}/${totalGrade} desafíos de ${state.save.profile.grade}° grado</span>
               </button>
-              <button type="button" class="btn ${state.globalSettings.touchMode === 'on' ? 'btn-primary' : 'btn-soft'} btn-sm" id="dock-touch">
-                📱 Táctil
+              <button type="button" class="backpack-link-card" id="bp-collection">
+                <strong>Mi Colección Mágica</strong>
+                <span>${state.save.collectionItems.length}/16 fichas y cosméticos</span>
               </button>
-            </div>
-            <div class="dock-actions-group">
-              <button type="button" class="btn ${state.coopActive ? 'btn-amber' : 'btn-outline'} btn-sm" id="dock-coop">
-                🤝 ${state.coopActive ? '2P Activo [ENTER]' : 'Sumar 2P [ENTER]'}
+              <button type="button" class="backpack-link-card" id="bp-quests">
+                <strong>Misiones y logros</strong>
+                <span>${state.save.completedPortalIds.length}/${PORTAL_NODES.length} portales · ${state.save.openedChestIds.length}/6 cofres</span>
               </button>
-              <button type="button" class="btn btn-outline btn-sm" id="dock-rescue">🛟 Rescate [R]</button>
+              <button type="button" class="backpack-link-card" id="bp-wand">
+                <strong>Varita Alquímica</strong>
+                <span>Combinar elementos y abrir pasos</span>
+              </button>
             </div>
           </div>
-        </div>`
-    }`;
 
-  wrap.querySelector('#dock-toggle-btn')?.addEventListener('click', () => {
-    state.dockCollapsed = !state.dockCollapsed;
-    updateBottomDock();
+          <div class="menu-modal-section">
+            <h3>Mundo y controles</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn ${state.cameraOverview ? 'btn-sky' : 'btn-outline'} btn-sm" id="bp-cam">
+                ${state.cameraOverview ? 'Seguir al Guardián' : 'Vista panorámica 3D'}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="bp-rescue">Rescate mágico</button>
+              <button type="button" class="btn ${state.coopActive ? 'btn-amber' : 'btn-outline'} btn-sm" id="bp-coop">
+                ${state.coopActive ? '2P activo' : 'Sumar jugador 2'}
+              </button>
+              <button type="button" class="btn ${state.globalSettings.touchMode === 'on' ? 'btn-primary' : 'btn-outline'} btn-sm" id="bp-touch">
+                Táctil: ${state.globalSettings.touchMode === 'on' ? 'Sí' : state.globalSettings.touchMode === 'off' ? 'No' : 'Auto'}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="bp-help">Ver tutorial</button>
+              <button type="button" class="btn btn-dark btn-sm" id="bp-teacher">Panel Docente</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const closeBp = () => {
+    state.activeModal = null;
+    syncModal();
+  };
+
+  modalRoot.querySelector('#bp-close')?.addEventListener('click', closeBp);
+  modalRoot.querySelector('#bp-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'bp-backdrop') closeBp();
   });
-  wrap.querySelector('#dock-wand')?.addEventListener('click', () => {
+  modalRoot.querySelector('#bp-areas')?.addEventListener('click', () => {
+    state.activeModal = 'areas';
+    syncModal();
+  });
+  modalRoot.querySelector('#bp-collection')?.addEventListener('click', () => {
+    state.activeModal = 'collection';
+    syncModal();
+  });
+  modalRoot.querySelector('#bp-quests')?.addEventListener('click', () => {
+    state.activeModal = 'quests';
+    syncModal();
+  });
+  modalRoot.querySelector('#bp-wand')?.addEventListener('click', () => {
     advanceTutorialIfKind('wand');
     state.activeModal = 'alchemy';
     syncModal();
   });
-  wrap.querySelector('#dock-jump')?.addEventListener('click', () => worldEngine?.triggerJump());
-  wrap.querySelector('#dock-cam')?.addEventListener('click', () => {
+  modalRoot.querySelector('#bp-cam')?.addEventListener('click', () => {
     state.cameraOverview = !state.cameraOverview;
-    updateBottomDock();
+    closeBp();
   });
-  wrap.querySelector('#dock-touch')?.addEventListener('click', () => {
-    const next = state.globalSettings.touchMode === 'on' ? 'off' : 'on';
-    updateAccessibilitySettings({ touchMode: next });
-    mountOrUpdateTouch();
-    updateBottomDock();
+  modalRoot.querySelector('#bp-rescue')?.addEventListener('click', () => {
+    worldEngine?.triggerRescue();
+    closeBp();
   });
-  wrap.querySelector('#dock-coop')?.addEventListener('click', () => {
+  modalRoot.querySelector('#bp-coop')?.addEventListener('click', () => {
     const next = !state.coopActive;
     setCoopActive(next);
     if (next) soundFx.coopJoin();
-    state.toastMsg = next
-      ? 'Modo Cooperativo 2P activo: J2 usa Flechas + M (saltar) + K (aura/portal).'
-      : 'Modo 1 Jugador activo. Presioná ENTER para sumar a Jugador 2.';
-    updateGameHud();
+    showGameToast(
+      next
+        ? 'Modo Cooperativo 2P activo: J2 usa Flechas + M (saltar) + K (aura).'
+        : 'Modo 1 Jugador activo.'
+    );
+    closeBp();
   });
-  wrap.querySelector('#dock-rescue')?.addEventListener('click', () => worldEngine?.triggerRescue());
+  modalRoot.querySelector('#bp-touch')?.addEventListener('click', () => {
+    const order = ['auto', 'on', 'off'];
+    const next = order[(order.indexOf(state.globalSettings.touchMode) + 1) % order.length];
+    updateAccessibilitySettings({ touchMode: next });
+    mountOrUpdateTouch();
+    updateBottomDock();
+    renderBackpackModal();
+  });
+  modalRoot.querySelector('#bp-help')?.addEventListener('click', () => {
+    startInteractiveTutorial(true);
+    closeBp();
+  });
+  modalRoot.querySelector('#bp-teacher')?.addEventListener('click', () => setScreen('TEACHER'));
 }
 
 function syncModal() {
+  if (state.activeModal === 'backpack') {
+    renderBackpackModal();
+    if (state.screen === 'PLAYING') {
+      mountOrUpdateTouch();
+      renderTutorialOverlay();
+    }
+    return;
+  }
+
   renderActiveModal(modalRoot, () => {
     state.activeModal = null;
     state.activeChallengeData = null;
