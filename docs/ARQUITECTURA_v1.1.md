@@ -22,13 +22,14 @@ Esta versión aplica el **Plan de Intervención (Versión Revisada)** migrando t
   - `world-config.js`, `world-textures.js`, `world-models.js`, `world-3d.js`: Mundo 3D en Three.js puro.
   - `sound-fx.js`: Efectos de sonido Web Audio API livianos.
   - `data/curriculum-bank.js` y `curriculum-cycle-1/2/3.js`: Las 460 consignas del DCP Mendoza (1° a 7° grado, 10 por área).
-- `src/`: Copia de respaldo de la versión anterior (React + TypeScript) para referencia o vuelta atrás.
+- `vite.config.js`: Configuración mínima de Vite (`base: './'` para GitHub Pages).
+- Dependencias: únicamente `three` (runtime) y `vite` (desarrollo/compilación). Se retiraron React, TypeScript, Tailwind, Express, los archivos heredados de `src/` y la copia duplicada de `vendor/three/`.
 
 ## Publicación en GitHub Pages
 
-1. El archivo `.github/workflows/deploy-pages.yml` instala dependencias con `--legacy-peer-deps` y compila hacia `dist/` usando `base: './'`.
+1. El archivo `.github/workflows/deploy-pages.yml` ejecuta `npm install --no-audit --no-fund` y compila hacia `dist/` usando `base: './'`.
 2. En GitHub: **Settings → Pages → Build and deployment → Source → GitHub Actions**.
 
 ## Seguridad y datos escolares
 
-Al ser un sitio estático, no se almacenan claves secretas ni se confía en un PIN en frontend. Para pruebas escolares usá nombres de pila o iniciales y revisá los permisos del endpoint de Google Apps Script (`public/apps-script/Code.gs`) antes de utilizar datos reales.
+El Panel Docente solicita una clave validada por hash SHA-256 en el navegador, incluye un botón **Bloquear panel** y se bloquea automáticamente al volver al juego. Al ser un sitio estático, este control previene accesos accidentales en computadoras compartidas pero no reemplaza la autenticación del lado servidor: para pruebas escolares usá nombres de pila o iniciales y revisá los permisos del endpoint de Google Apps Script (`public/apps-script/Code.gs`) antes de utilizar datos reales.
