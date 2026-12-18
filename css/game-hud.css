@@ -1,0 +1,337 @@
+/* ==========================================================================
+   HUD del juego 3D (sin backdrop-blur sobre WebGL para fluidez en Chromebook)
+   ========================================================================== */
+
+.game-screen {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #bae6fd;
+}
+
+.game-viewport {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Barra superior izquierda */
+.hud-top-left {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 240px);
+  padding: 8px 12px;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--c-slate-200);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-sm);
+}
+
+.hud-player-meta {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+}
+
+.hud-player-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--c-slate-900);
+}
+
+.hud-player-sub {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: var(--c-slate-600);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hud-player-sub strong {
+  color: var(--c-slate-900);
+}
+
+/* Widget superior derecho: Minimapa del archipiélago + Pin de sitio */
+.hud-minimap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  width: 210px;
+  padding: 10px;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--c-slate-200);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 640px) {
+  .hud-top-left {
+    max-width: calc(100vw - 178px);
+    padding: 6px 8px;
+  }
+  .hud-minimap {
+    width: 158px;
+    padding: 8px;
+  }
+}
+
+.minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.minimap-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--c-slate-900);
+}
+
+.minimap-toggle {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--c-slate-200);
+  background: var(--c-slate-100);
+  color: var(--c-slate-700);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.minimap-svg-wrap {
+  margin-top: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--c-sky-200);
+  background: var(--c-sky-100);
+  overflow: hidden;
+}
+
+.minimap-svg-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.minimap-foot {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--c-slate-700);
+}
+
+.minimap-here {
+  color: var(--c-rose-600);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Tracker plegable de misión activa (bajo el minimapa) */
+.hud-quest-card {
+  position: absolute;
+  top: 238px;
+  right: 12px;
+  z-index: 19;
+  width: 210px;
+  padding: 10px 12px;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--c-amber-300);
+  background: rgba(255, 251, 235, 0.96);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 140ms ease;
+}
+
+.hud-quest-card:hover {
+  transform: translateY(-1px);
+}
+
+.hud-quest-kicker {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-amber-900);
+}
+
+.hud-quest-title {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--c-slate-900);
+}
+
+.hud-quest-progress {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--c-slate-700);
+}
+
+@media (max-width: 720px) {
+  .hud-quest-card {
+    display: none;
+  }
+}
+
+/* Aviso contextual de portal cercano */
+.nearby-portal-prompt {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  border: 2px solid var(--c-amber-300);
+  background: rgba(15, 23, 42, 0.92);
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Dock inferior unificado */
+.hud-bottom-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.dock-toggle {
+  pointer-events: auto;
+  margin-bottom: 6px;
+  min-height: 28px;
+  padding: 3px 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-slate-200);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--c-slate-700);
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+}
+
+.hud-dock {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 960px;
+  padding: 10px 14px;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--c-slate-200);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: var(--shadow-md);
+}
+
+.dock-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--c-slate-100);
+}
+
+.dock-toast {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--c-slate-700);
+}
+
+.dock-resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.res-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--c-slate-100);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--c-slate-800);
+}
+
+.res-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dock-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Fallback WebGL perdido */
+.context-lost-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-sky-100);
+  padding: 24px;
+}
+
+.context-lost-card {
+  background: #ffffff;
+  border-radius: var(--r-xl);
+  padding: 24px;
+  border: 1px solid var(--c-slate-200);
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}

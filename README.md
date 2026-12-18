@@ -1,31 +1,29 @@
-# Guardianes del Oasis Mágico (Fantasía Mendocina)
+# Guardianes del Oasis Mágico 1.1 (Fantasía Mendocina)
 
-Prototipo jugable de videojuego web educativo y **Panel Docente** alineado al **Diseño Curricular para la Educación Primaria de Mendoza (DCP - DGE 2019)**, optimizado para Chromebooks escolares (Canvas 2D isométrico a 60 FPS, sin sombras pesadas en tiempo real y sin necesidad de clic derecho).
+Videojuego educativo 3D y **Panel Docente** alineado al **Diseño Curricular para la Educación Primaria de Mendoza (DCP - DGE 2019)**, optimizado para Chromebooks escolares.
 
-## Cobertura Curricular
+## Arquitectura (sin React)
 
-- **Etapa 1 completa (1° Ciclo — 1° Grado, Unidad Pedagógica Tramo 1):** Desafíos contextualizados en todas las áreas curriculares:
-  - Matemática
-  - Lengua
-  - Ambiente, Cultura y Tecnología
-  - Educación Artística (Artes Visuales, Música, Teatro, Danza)
-  - Educación Física
-  - Lengua Extranjera (Nivel 1)
-- **Escalabilidad funcional (3 Ciclos y 7 Grados):** Selector activo para 1° a 7° Grado con banco de desafíos propios por grado, articulando *Cultura del Cuidado* (Cultura del Agua, Energías Renovables, Educación Vial, Alimentación Saludable, Ciudadanía Digital) y *Yo Amo Mendoza*.
+- **Interfaz y lógica:** HTML5 semántico, CSS3 modular (`css/*.css`) y JavaScript nativo ES Modules (`js/*.js`).
+- **Motor 3D:** Three.js utilizado exclusivamente para el archipiélago flotante de 4 islas extensas de Mendoza.
+- **Datos y respaldo:** Las 460 consignas curriculares (1° a 7° grado, 10 por área) residen en `js/data/`. La versión anterior en React/TypeScript permanece en `src/` como copia de seguridad para referencia o vuelta atrás.
+- Ver detalles completos en `docs/ARQUITECTURA_v1.1.md`.
+
+## Mejoras principales (Versión 1.1)
+
+- **Guardado completo y respaldos:** Recursos, elementos recolectados, chispas, herramientas creadas, portales, islas visitadas, misiones y logros se conservan en `localStorage` con exportación/restauración JSON y manejo seguro si el almacenamiento está bloqueado.
+- **Recompensas y registros sin duplicados:** Las chispas por consignas, chispas sueltas, islas, herramientas, misiones y logros se otorgan una sola vez; la sincronización con Google Sheets deduplica por `ID_Registro`.
+- **Seguimiento formativo mejorado:** Distinción explícita entre **pistas automáticas** (por error) y **pistas solicitadas** (por el estudiante).
+- **Misiones y logros:** Objetivos principales y secundarios visibles en el HUD y en una ventana dedicada.
+- **Panel Docente:** Seguimiento con KPIs, 6 Capacidades Fundamentales, cobertura por áreas, CRUD completo del banco de consignas (agregar, modificar, eliminar, importar/exportar JSON) y aviso de seguridad para sitios estáticos.
 
 ## Controles para Chromebook
 
-- **Jugador 1:** `WASD` (o Flechas en modo individual) para moverse, `Espacio` para saltar, `E` para interactuar / abrir la Varita Alquímica, `R` para rescate mágico instantáneo.
-- **Jugador 2 (Cooperativo Local — Drop-in/Drop-out):** Presionar `Enter` para sumarse o salir. `Flechas` para moverse, `M` para saltar, `K` para interactuar / activar aura cooperativa.
-- **Mouse / Trackpad:** Clic izquierdo en botones grandes para elegir Ciclo, Grado, combinaciones de la Varita, opciones en desafíos y Panel Docente.
+- **Jugador 1:** `WASD` (o Flechas en modo individual), `Espacio` para saltar, `E` para interactuar / Varita Alquímica, `R` para rescate mágico.
+- **Jugador 2 (Cooperativo Local):** `Enter` para sumarse/salir, `Flechas` para moverse, `M` para saltar, `K` para aura/portal.
+- **Mouse / Trackpad:** Clic izquierdo en el terreno 3D o directo sobre un Portal.
 
 ## Despliegue en GitHub Pages y Google Sheets
 
-1. **Publicación automática en GitHub Pages (evita página en blanco):**
-   - El repositorio incluye `base: './'` para rutas relativas y el workflow `.github/workflows/deploy-pages.yml`.
-   - En tu repositorio de GitHub andá a **Settings → Pages → Build and deployment → Source** y elegí **GitHub Actions** (no "Deploy from a branch", porque GitHub necesita compilar TypeScript/React con `npm run build` hacia `dist/`).
-   - Al hacer push a `main`, la app quedará publicada automáticamente en `https://tu-usuario.github.io/tu-repositorio/`.
-2. **Google Sheets + Apps Script:**
-   - Abrí `public/apps-script/Code.gs` (también podés copiarlo directo desde el **Panel Docente** dentro del juego).
-   - Creá una planilla en Google Sheets -> *Extensiones* -> *Apps Script*, pegá el código, ejecutá `setupSheets` e implementá como *Aplicación web* (acceso: *Cualquier persona*).
-   - Pegá la URL generada en el **Panel Docente** del juego para sincronizar el progreso de los alumnos automáticamente.
+1. En tu repositorio de GitHub: **Settings → Pages → Build and deployment → Source → GitHub Actions**. El workflow `.github/workflows/deploy-pages.yml` instala dependencias con `--legacy-peer-deps` y publica `dist/` con rutas relativas (`base: './'`).
+2. Para Google Sheets, copiá `public/apps-script/Code.gs` en **Extensiones → Apps Script**, ejecutá `setupSheets` e implementá como *Aplicación web*.

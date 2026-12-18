@@ -1,0 +1,410 @@
+/* ==========================================================================
+   Guardianes del Oasis Mágico 1.1 · Sistema de diseño unificado (CSS nativo)
+   Sin frameworks de interfaz. Optimizado para Chromebooks escolares.
+   ========================================================================== */
+
+:root {
+  /* Paleta luminosa de Mendoza */
+  --c-sky-50: #f0f9ff;
+  --c-sky-100: #e0f2fe;
+  --c-sky-200: #bae6fd;
+  --c-sky-500: #0ea5e9;
+  --c-sky-600: #0284c7;
+  --c-sky-700: #0369a1;
+  --c-sky-900: #0c4a6e;
+
+  --c-emerald-50: #ecfdf5;
+  --c-emerald-100: #d1fae5;
+  --c-emerald-400: #34d399;
+  --c-emerald-600: #059669;
+  --c-emerald-700: #047857;
+  --c-emerald-900: #064e3b;
+
+  --c-amber-50: #fffbeb;
+  --c-amber-100: #fef3c7;
+  --c-amber-300: #fcd34d;
+  --c-amber-500: #f59e0b;
+  --c-amber-600: #d97706;
+  --c-amber-900: #78350f;
+
+  --c-rose-50: #fff1f2;
+  --c-rose-200: #fecdd3;
+  --c-rose-600: #e11d48;
+  --c-rose-700: #be123c;
+  --c-rose-900: #881337;
+
+  --c-slate-50: #f8fafc;
+  --c-slate-100: #f1f5f9;
+  --c-slate-200: #e2e8f0;
+  --c-slate-300: #cbd5e1;
+  --c-slate-400: #94a3b8;
+  --c-slate-500: #64748b;
+  --c-slate-600: #475569;
+  --c-slate-700: #334155;
+  --c-slate-800: #1e293b;
+  --c-slate-900: #0f172a;
+
+  /* Tipografía */
+  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radios y sombras suaves (sin blurs pesados) */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.14);
+  --shadow-modal: 0 22px 54px rgba(15, 23, 42, 0.28);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  color: var(--c-slate-900);
+  background: var(--c-sky-50);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0;
+}
+
+.mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Foco accesible para teclado */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--c-sky-500);
+  outline-offset: 2px;
+}
+
+/* Botones unificados (objetivos táctiles >= 44px para Chromebook y tablets) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: var(--r-md);
+  border: 1.5px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  border-radius: 10px;
+}
+
+.btn-lg {
+  min-height: 52px;
+  padding: 12px 24px;
+  font-size: 1rem;
+  border-radius: var(--r-lg);
+}
+
+.btn-primary {
+  background: var(--c-emerald-600);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--c-emerald-700);
+}
+
+.btn-sky {
+  background: var(--c-sky-700);
+  color: #ffffff;
+}
+.btn-sky:hover:not(:disabled) {
+  background: var(--c-sky-900);
+}
+
+.btn-amber {
+  background: var(--c-amber-500);
+  color: #ffffff;
+}
+.btn-amber:hover:not(:disabled) {
+  background: var(--c-amber-600);
+}
+
+.btn-dark {
+  background: var(--c-slate-900);
+  color: #ffffff;
+}
+.btn-dark:hover:not(:disabled) {
+  background: var(--c-slate-800);
+}
+
+.btn-outline {
+  background: #ffffff;
+  color: var(--c-slate-800);
+  border-color: var(--c-slate-300);
+}
+.btn-outline:hover:not(:disabled) {
+  background: var(--c-slate-50);
+  border-color: var(--c-sky-500);
+}
+
+.btn-soft {
+  background: var(--c-slate-100);
+  color: var(--c-slate-800);
+  border-color: var(--c-slate-200);
+}
+.btn-soft:hover:not(:disabled) {
+  background: var(--c-slate-200);
+}
+
+.btn-danger {
+  background: #ffffff;
+  color: var(--c-rose-700);
+  border-color: var(--c-rose-200);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--c-rose-50);
+}
+
+.btn-danger-solid {
+  background: var(--c-rose-600);
+  color: #ffffff;
+}
+.btn-danger-solid:hover:not(:disabled) {
+  background: var(--c-rose-700);
+}
+
+/* Badges / Etiquetas compactas */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.badge-emerald { background: var(--c-emerald-100); color: var(--c-emerald-900); }
+.badge-sky { background: var(--c-sky-100); color: var(--c-sky-900); }
+.badge-amber { background: var(--c-amber-100); color: var(--c-amber-900); }
+.badge-rose { background: var(--c-rose-50); color: var(--c-rose-900); border: 1px solid var(--c-rose-200); }
+.badge-slate { background: var(--c-slate-100); color: var(--c-slate-700); }
+.badge-dark { background: var(--c-slate-900); color: #ffffff; }
+.badge-solid-emerald { background: var(--c-emerald-600); color: #ffffff; }
+.badge-solid-amber { background: var(--c-amber-500); color: #ffffff; }
+
+/* Campos de formulario */
+.field-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--c-slate-700);
+  margin-bottom: 5px;
+}
+
+.field-input,
+.field-select,
+.field-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 13px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-slate-300);
+  background: var(--c-slate-50);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  color: var(--c-slate-900);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.field-textarea {
+  min-height: 70px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.field-input:focus,
+.field-select:focus,
+.field-textarea:focus {
+  border-color: var(--c-sky-600);
+  background: #ffffff;
+}
+
+/* Barra de progreso reutilizable */
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-slate-200);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--c-emerald-600);
+  transition: width 260ms ease;
+}
+
+.progress-fill-sky { background: var(--c-sky-600); }
+.progress-fill-amber { background: var(--c-amber-500); }
+
+/* Modales nativos */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 720px;
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--c-slate-200);
+  background: #ffffff;
+  box-shadow: var(--shadow-modal);
+  animation: modalEnter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.modal-card-wide {
+  max-width: 820px;
+}
+
+.modal-card-sm {
+  max-width: 480px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--c-slate-100);
+  background: var(--c-sky-50);
+}
+
+.modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-close {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--c-slate-200);
+  background: #ffffff;
+  color: var(--c-slate-700);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.modal-close:hover {
+  background: var(--c-slate-100);
+}
+
+@keyframes modalEnter {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Toast flotante de recompensa/logro */
+.reward-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: var(--r-pill);
+  border: 2px solid var(--c-amber-300);
+  background: var(--c-slate-900);
+  color: #fef3c7;
+  font-size: 0.84rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-md);
+  animation: modalEnter 180ms ease;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

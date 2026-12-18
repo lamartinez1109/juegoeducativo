@@ -1,0 +1,387 @@
+/* ==========================================================================
+   Desafíos Curriculares, Varita Alquímica, Mazos por Área, Misiones y Logros
+   ========================================================================== */
+
+.challenge-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.challenge-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--c-slate-900);
+}
+
+.challenge-sub {
+  font-size: 0.78rem;
+  color: var(--c-slate-500);
+  margin-top: 2px;
+}
+
+.challenge-story {
+  padding: 12px 15px;
+  border-radius: var(--r-md);
+  background: var(--c-slate-50);
+  border: 1px solid var(--c-slate-200);
+  font-size: 0.88rem;
+  line-height: 1.48;
+  color: var(--c-slate-700);
+}
+
+.visual-cue-box {
+  padding: 14px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-sky-200);
+  background: var(--c-sky-50);
+  text-align: center;
+}
+
+.visual-cue-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.visual-cue-item {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--c-sky-200);
+  background: #ffffff;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--c-slate-900);
+  box-shadow: var(--shadow-xs);
+}
+
+.visual-cue-caption {
+  margin-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--c-sky-900);
+}
+
+.challenge-question {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--c-slate-900);
+}
+
+.coop-banner {
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-amber-300);
+  background: var(--c-amber-50);
+  color: var(--c-amber-900);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: var(--r-md);
+  border: 2px solid var(--c-slate-200);
+  background: #ffffff;
+  color: var(--c-slate-900);
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.option-btn:hover:not(:disabled) {
+  border-color: var(--c-sky-500);
+  background: var(--c-sky-50);
+}
+
+.option-btn.correct {
+  border-color: var(--c-emerald-600);
+  background: var(--c-emerald-50);
+  color: var(--c-emerald-900);
+}
+
+.option-btn.wrong {
+  border-color: var(--c-amber-500);
+  background: var(--c-amber-50);
+  color: var(--c-slate-800);
+}
+
+.option-btn:disabled {
+  cursor: default;
+}
+
+.option-letter {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--c-slate-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--c-slate-700);
+}
+
+.hint-box {
+  padding: 13px 16px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-amber-300);
+  background: var(--c-amber-50);
+  color: var(--c-amber-900);
+  font-size: 0.85rem;
+  line-height: 1.48;
+}
+
+.hint-box strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.hint-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.attempt-counter {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--c-slate-500);
+}
+
+.celebration-box {
+  padding: 16px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-emerald-400);
+  background: var(--c-emerald-50);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.celebration-box strong {
+  color: var(--c-emerald-900);
+  font-size: 0.95rem;
+}
+
+.celebration-meta {
+  font-size: 0.78rem;
+  color: var(--c-emerald-700);
+  margin-top: 3px;
+}
+
+.celebration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Varita Alquímica */
+.elements-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 600px) {
+  .elements-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.element-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 98px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 2px solid var(--c-slate-200);
+  background: var(--c-slate-50);
+  text-align: left;
+  cursor: pointer;
+}
+
+.element-card.selected {
+  border-color: var(--c-amber-500);
+  background: var(--c-amber-50);
+}
+
+.element-card.empty {
+  opacity: 0.58;
+}
+
+.combine-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-sky-50);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.recipes-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 600px) {
+  .recipes-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.recipe-card {
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-slate-200);
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recipe-card.built {
+  border-color: var(--c-emerald-400);
+  background: var(--c-emerald-50);
+}
+
+.recipe-card.ready {
+  border-color: var(--c-amber-300);
+}
+
+/* Mazos por Área */
+.areas-deck-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 580px) {
+  .areas-deck-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.area-deck-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  border: 2px solid var(--c-slate-200);
+  background: var(--c-slate-50);
+  text-align: left;
+  cursor: pointer;
+}
+
+.area-deck-card:hover {
+  border-color: var(--c-sky-500);
+  background: var(--c-sky-50);
+}
+
+.area-deck-card.complete {
+  border-color: var(--c-emerald-400);
+  background: var(--c-emerald-50);
+}
+
+/* Misiones y Logros */
+.quest-section-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-slate-600);
+  margin-bottom: 8px;
+}
+
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quest-card {
+  padding: 13px 15px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-slate-200);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-card.completed {
+  border-color: var(--c-emerald-400);
+  background: var(--c-emerald-50);
+}
+
+.quest-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.quest-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--c-slate-900);
+}
+
+.quest-desc {
+  font-size: 0.78rem;
+  color: var(--c-slate-600);
+  margin-top: 2px;
+}
+
+.achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.achievement-card {
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-slate-200);
+  background: var(--c-slate-50);
+  opacity: 0.72;
+}
+
+.achievement-card.unlocked {
+  opacity: 1;
+  border-color: var(--c-amber-300);
+  background: var(--c-amber-50);
+}
